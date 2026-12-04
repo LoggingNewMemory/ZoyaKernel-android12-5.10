@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// drivers/misc/Yamada/yamada_dev_identification.c
+// drivers/Kana/yamada_dev_identification.c
 // ZoyaKernel Developer Identification
 // Author: Kana Wesley Yamada
 

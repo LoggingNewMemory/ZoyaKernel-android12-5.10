@@ -13,7 +13,7 @@
 #include <linux/capability.h>
 #include <linux/fs.h>
 #include <linux/workqueue.h>
-#include "../Yamada/IOCTL_Library.h"
+#include "../Kana/IOCTL_Library.h"
 #include <linux/zoyakernel.h>
 #include <linux/mm.h>
 #include <linux/miscdevice.h>

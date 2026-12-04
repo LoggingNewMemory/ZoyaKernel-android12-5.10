@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// drivers/Yamada/moona_hoshinova_zram.c
+// drivers/Kana/moona_hoshinova_zram.c
 // Moona Hoshinova ZRAM Enforcer — forces zstd comp_algorithm
 // Author: Kana Wesley Yamada
 
