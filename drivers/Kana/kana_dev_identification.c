@@ -10,7 +10,7 @@
 static int __init kana_dev_ident_init(void)
 {
 	zoya_setprop("zoyakernel.developer.is", "Kana Wesley Yamada");
-	zoya_setprop("zoya.borisovna.belova", "Stellar Stellar");
+	zoya_setprop("zoya.borisovna.belova", "Если не мы, то кто?");
 
 	return 0;
 }
