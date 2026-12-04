@@ -26,7 +26,7 @@
 static DEFINE_MUTEX(throne_tracker_mutex);
 
 uid_t ksu_manager_appid     = KSU_INVALID_APPID;
-uid_t ksu_sui_manager_appid = KSU_INVALID_APPID;
+uid_t ksu_zoya_manager_appid = KSU_INVALID_APPID;
 
 #define DATA_PATH_LEN 384 // 384 is enough for /data/app/<package>/base.apk
 
@@ -40,7 +40,7 @@ struct uid_data {
 	char package[KSU_MAX_PACKAGE_NAME];
 };
 
-static void crown_sui_manager(const char *apk, struct list_head *uid_data)
+static void crown_zoya_manager(const char *apk, struct list_head *uid_data)
 {
 	char pkg[KSU_MAX_PACKAGE_NAME];
 	char dir_path[512];
@@ -55,15 +55,15 @@ static void crown_sui_manager(const char *apk, struct list_head *uid_data)
 		return;
 	}
 
-	pr_info("SuiKernel Manager pkg: %s\n", pkg);
+	pr_info("ZoyaKernel Manager pkg: %s\n", pkg);
 
 	struct list_head *list = (struct list_head *)uid_data;
 	struct uid_data *np;
 
 	list_for_each_entry (np, list, list) {
 		if (strncmp(np->package, pkg, KSU_MAX_PACKAGE_NAME) == 0) {
-			pr_info("Crowning SuiKernel Manager: %s(uid=%d)\n", pkg, np->uid);
-			ksu_set_sui_manager_appid(np->uid);
+			pr_info("Crowning ZoyaKernel Manager: %s(uid=%d)\n", pkg, np->uid);
+			ksu_set_zoya_manager_appid(np->uid);
 			break;
 		}
 	}
@@ -274,8 +274,8 @@ static void search_manager(const char *path, int depth, struct list_head *uid_da
 			if (_last_slash) *_last_slash = '\0';
 
 			if (get_pkg_from_apk_dir_path(_pkg, _dir_path) == 0 &&
-			    strncmp(_pkg, "kana.wesley.yamada.suikernel.manager", 36) == 0) {
-				crown_sui_manager(candidate_path, uid_data);
+			    strncmp(_pkg, "kana.wesley.yamada.zoyakernel.manager", 36) == 0) {
+				crown_zoya_manager(candidate_path, uid_data);
 			} else {
 				crown_manager(candidate_path, uid_data);
 			}
@@ -375,9 +375,9 @@ void track_throne(bool prune_only)
 	if (prune_only)
 		goto prune;
 
-	// first, check if manager_uid exist! (both official and SuiKernel)
+	// first, check if manager_uid exist! (both official and ZoyaKernel)
 	uid_t manager_package_uid = KSU_INVALID_APPID;
-	uid_t sui_manager_package_uid = KSU_INVALID_APPID;
+	uid_t zoya_manager_package_uid = KSU_INVALID_APPID;
 	bool need_rescan = false;
 	list_for_each_entry (np, &uid_list, list) {
 #ifdef KSU_MANAGER_PACKAGE
@@ -389,8 +389,8 @@ void track_throne(bool prune_only)
 			manager_package_uid = np->uid;
 		}
 #endif
-		if (np->uid == ksu_get_sui_manager_appid()) {
-			sui_manager_package_uid = np->uid;
+		if (np->uid == ksu_get_zoya_manager_appid()) {
+			zoya_manager_package_uid = np->uid;
 		}
 	}
 
@@ -415,18 +415,18 @@ void track_throne(bool prune_only)
 		}
 	}
 
-	if (sui_manager_package_uid == KSU_INVALID_APPID) {
-		if (ksu_is_sui_manager_appid_valid()) {
-			pr_info("SuiKernel Manager is uninstalled, invalidate it!\n");
-			ksu_invalidate_sui_manager_uid();
+	if (zoya_manager_package_uid == KSU_INVALID_APPID) {
+		if (ksu_is_zoya_manager_appid_valid()) {
+			pr_info("ZoyaKernel Manager is uninstalled, invalidate it!\n");
+			ksu_invalidate_zoya_manager_uid();
 		}
 		need_rescan = true;
 	} else {
-		if (!ksu_is_sui_manager_appid_valid()) {
+		if (!ksu_is_zoya_manager_appid_valid()) {
 			need_rescan = true;
-		} else if (unlikely(sui_manager_package_uid != ksu_get_sui_manager_appid())) {
-			pr_info("SuiKernel Manager uid changed, invalidate it!\n");
-			ksu_invalidate_sui_manager_uid();
+		} else if (unlikely(zoya_manager_package_uid != ksu_get_zoya_manager_appid())) {
+			pr_info("ZoyaKernel Manager uid changed, invalidate it!\n");
+			ksu_invalidate_zoya_manager_uid();
 			need_rescan = true;
 		}
 	}

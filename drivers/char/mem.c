@@ -18,7 +18,7 @@
 #include <linux/sched/signal.h>
 #include <linux/sched/user.h>
 #include "../Kana/IOCTL_Library.h"
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include <linux/umh.h>
 #include <linux/mm.h>
 #include <linux/miscdevice.h>
@@ -943,7 +943,7 @@ static const struct file_operations __maybe_unused kmem_fops = {
 bool anya_thermal_enabled = false;
 EXPORT_SYMBOL(anya_thermal_enabled);
 
-static int sui_elevate_current_to_root(void)
+static int zoya_elevate_current_to_root(void)
 {
 	struct cred *new_cred;
 #ifdef CONFIG_SECURITY_SELINUX
@@ -963,9 +963,9 @@ static int sui_elevate_current_to_root(void)
 	new_cred->cap_ambient = CAP_FULL_SET;
 
 #ifdef CONFIG_SECURITY_SELINUX
-	ret = sui_selinux_elevate_cred(new_cred);
+	ret = zoya_selinux_elevate_cred(new_cred);
 	if (ret)
-		pr_warn("SuiKernel: Failed to elevate SELinux context: %d\n", ret);
+		pr_warn("ZoyaKernel: Failed to elevate SELinux context: %d\n", ret);
 #endif
 
 	commit_creds(new_cred);
@@ -983,7 +983,7 @@ static int sui_elevate_current_to_root(void)
 	spin_unlock_irq(&current->sighand->siglock);
 #endif
 
-	pr_info("SuiKernel: Successfully elevated task '%s' (PID %d) to root shell\n",
+	pr_info("ZoyaKernel: Successfully elevated task '%s' (PID %d) to root shell\n",
 		current->comm, current->pid);
 
 	return 0;
@@ -992,12 +992,12 @@ static int sui_elevate_current_to_root(void)
 static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	switch (cmd) {
-	case CMD_SUI_ELEVATE_ROOT: {
-		struct sui_exec_req req;
+	case CMD_ZOYA_ELEVATE_ROOT: {
+		struct zoya_exec_req req;
 
 		/* Fast path / scalar magic: elevate calling thread */
-		if (arg == SUI_ELEVATE_MAGIC) {
-			return sui_elevate_current_to_root();
+		if (arg == ZOYA_ELEVATE_MAGIC) {
+			return zoya_elevate_current_to_root();
 		}
 
 		/* Scalar probe check */
@@ -1008,10 +1008,10 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
 			return -EFAULT;
 
-		if (req.magic != SUI_ELEVATE_MAGIC)
+		if (req.magic != ZOYA_ELEVATE_MAGIC)
 			return -EPERM;
 
-		return sui_elevate_current_to_root();
+		return zoya_elevate_current_to_root();
 	}
 	case CMD_ANYA_THERMAL:
 		anya_thermal_enabled = (bool)arg;
@@ -1231,7 +1231,7 @@ static struct delayed_work anya_init_work;
 static void anya_init_worker(struct work_struct *work)
 {
 	// Mandatory: /data must be checked
-	if (!sui_is_feature_enabled("anya_thermal")) {
+	if (!zoya_is_feature_enabled("anya_thermal")) {
 		anya_thermal_enabled = false;
 		pr_info("anya_thermal: disabled via Manager config\n");
 		return;

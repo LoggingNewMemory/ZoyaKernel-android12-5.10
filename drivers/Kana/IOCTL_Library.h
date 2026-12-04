@@ -3,7 +3,7 @@
 
 #include <linux/types.h>
 
-/* Global variables for SuiKernel Manager IOCTL */
+/* Global variables for ZoyaKernel Manager IOCTL */
 extern bool anya_thermal_enabled;
 extern void kana_touch_boost_off(void);
 extern void kana_touch_boost_set_mode(int mode);
@@ -44,12 +44,12 @@ extern void gov_enforcer_set_enabled(bool enabled);
 #define CMD_MOONA_ZRAM 0x3E8B1A4C
 #define CMD_GOV_ENFORCER 0x474F5601
 
-#define CMD_SUI_ELEVATE_ROOT 0x53554901
-#define SUI_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
+#define CMD_ZOYA_ELEVATE_ROOT 0x53554901
+#define ZOYA_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
 
-#ifndef _SUI_EXEC_REQ_DEFINED
-#define _SUI_EXEC_REQ_DEFINED
-struct sui_exec_req {
+#ifndef _ZOYA_EXEC_REQ_DEFINED
+#define _ZOYA_EXEC_REQ_DEFINED
+struct zoya_exec_req {
 	__u64 magic;
 	char cmd[1024];
 };

@@ -1,7 +1,7 @@
 KanaKSUCore - Credits & Attribution
 ====================================
 
-KanaKSUCore is a minimal KernelSU core driver implemented for the SuiKernel
+KanaKSUCore is a minimal KernelSU core driver implemented for the ZoyaKernel
 Vanilla build variant to provide native SELinux rule hooking (via Android
 Vendor Hook tracepoints) and secondary manager tracking without requiring
 the full standalone KernelSU module.
@@ -27,6 +27,6 @@ and hook patterns are referenced, adapted, and derived from:
      * Extended manager registration and hook abstractions
      * SELinux dynamic rule hooking via tracepoints/vendor hooks
 
-3. SuiKernel Integration
+3. ZoyaKernel Integration
    - Integrated, adapted, and maintained by: Kana Wesley Yamada
-   - Tailored specifically for SuiKernel GKI builds and SuiKernel Manager integration.
+   - Tailored specifically for ZoyaKernel GKI builds and ZoyaKernel Manager integration.

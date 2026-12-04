@@ -38,7 +38,7 @@ static inline void ksu_invalidate_manager_uid()
 }
 #else
 extern uid_t ksu_manager_appid;     // DO NOT DIRECT USE
-extern uid_t ksu_sui_manager_appid; // SuiKernel Manager -- DO NOT DIRECT USE
+extern uid_t ksu_zoya_manager_appid; // ZoyaKernel Manager -- DO NOT DIRECT USE
 
 static inline bool ksu_is_manager_appid_valid()
 {
@@ -49,14 +49,14 @@ static inline bool is_manager()
 {
     uid_t appid = current_uid().val % KSU_PER_USER_RANGE;
     return unlikely(ksu_manager_appid == appid) ||
-           unlikely(ksu_sui_manager_appid == appid);
+           unlikely(ksu_zoya_manager_appid == appid);
 }
 
 static inline bool is_uid_manager(uid_t uid)
 {
     uid_t appid = uid % KSU_PER_USER_RANGE;
     return unlikely(ksu_manager_appid == appid) ||
-           unlikely(ksu_sui_manager_appid == appid);
+           unlikely(ksu_zoya_manager_appid == appid);
 }
 
 static inline uid_t ksu_get_manager_appid()
@@ -75,23 +75,23 @@ static inline void ksu_invalidate_manager_uid()
 }
 #endif
 
-static inline bool ksu_is_sui_manager_appid_valid()
+static inline bool ksu_is_zoya_manager_appid_valid()
 {
-    return ksu_sui_manager_appid != KSU_INVALID_APPID;
+    return ksu_zoya_manager_appid != KSU_INVALID_APPID;
 }
 
-static inline uid_t ksu_get_sui_manager_appid()
+static inline uid_t ksu_get_zoya_manager_appid()
 {
-    return ksu_sui_manager_appid;
+    return ksu_zoya_manager_appid;
 }
 
-static inline void ksu_set_sui_manager_appid(uid_t appid)
+static inline void ksu_set_zoya_manager_appid(uid_t appid)
 {
-    ksu_sui_manager_appid = appid;
+    ksu_zoya_manager_appid = appid;
 }
 
-static inline void ksu_invalidate_sui_manager_uid()
+static inline void ksu_invalidate_zoya_manager_uid()
 {
-    ksu_sui_manager_appid = KSU_INVALID_APPID;
+    ksu_zoya_manager_appid = KSU_INVALID_APPID;
 }
 #endif // __KSU_H_MANAGER_IDENTITY

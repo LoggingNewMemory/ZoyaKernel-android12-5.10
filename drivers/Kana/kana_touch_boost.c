@@ -8,7 +8,7 @@
 #include <linux/cpufreq.h>
 #include <linux/cpu.h>
 #include <linux/pm_qos.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include "IOCTL_Library.h"
 
 /* Hook from drivers/input/input.c */
@@ -172,7 +172,7 @@ static void touch_boost_init_worker(struct work_struct *work)
 	int mode;
 
 	// Mandatory: /data must be checked
-	mode = sui_get_touch_boost_mode();
+	mode = zoya_get_touch_boost_mode();
 	kana_touch_boost_set_mode(mode);
 }
 

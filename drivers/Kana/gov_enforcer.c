@@ -9,7 +9,7 @@
 #include <linux/fs.h>
 #include <linux/cpufreq.h>
 #include <linux/raco_override.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include "IOCTL_Library.h"
 
 char gov_enforcer_target[32] = "schedutil";
@@ -26,18 +26,18 @@ static void enforce_user_governor(void)
 	char write_buf[48];
 
 	// Mandatory: check if /data is ready
-	if (!sui_data_is_ready())
+	if (!zoya_data_is_ready())
 		return;
 
 	if (!gov_enforcer_enabled)
 		return;
 
-	if (!sui_is_feature_enabled("gov_enforcer")) {
+	if (!zoya_is_feature_enabled("gov_enforcer")) {
 		gov_enforcer_enabled = false;
 		return;
 	}
 
-	if (sui_read_config("governor", target_gov, sizeof(target_gov)) > 0) {
+	if (zoya_read_config("governor", target_gov, sizeof(target_gov)) > 0) {
 		char *nl = strchr(target_gov, '\n');
 		if (nl) *nl = '\0';
 		nl = strchr(target_gov, '\r');

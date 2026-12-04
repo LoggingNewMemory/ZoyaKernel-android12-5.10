@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /*
- * include/linux/suikernel.h
+ * include/linux/zoyakernel.h
  *
- * SuiKernel Global Manager & Storage Helpers
+ * ZoyaKernel Global Manager & Storage Helpers
  * Author: Kana Wesley Yamada
  */
 
-#ifndef _LINUX_SUIKERNEL_H
-#define _LINUX_SUIKERNEL_H
+#ifndef _LINUX_ZOYAKERNEL_H
+#define _LINUX_ZOYAKERNEL_H
 
 #include <linux/types.h>
 #include <linux/fs.h>
@@ -15,29 +15,29 @@
 #include <linux/kernel.h>
 #include <linux/cred.h>
 
-#define SUI_MANAGER_PKG "kana.wesley.yamada.suikernel.manager"
+#define ZOYA_MANAGER_PKG "kana.wesley.yamada.zoyakernel.manager"
 
-#define CMD_SUI_ELEVATE_ROOT 0x53554901
-#define SUI_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
+#define CMD_ZOYA_ELEVATE_ROOT 0x53554901
+#define ZOYA_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
 
-#ifndef _SUI_EXEC_REQ_DEFINED
-#define _SUI_EXEC_REQ_DEFINED
-struct sui_exec_req {
+#ifndef _ZOYA_EXEC_REQ_DEFINED
+#define _ZOYA_EXEC_REQ_DEFINED
+struct zoya_exec_req {
 	__u64 magic;
 	char cmd[1024];
 };
 #endif
 
 #ifdef CONFIG_SECURITY_SELINUX
-int sui_selinux_elevate_cred(struct cred *cred);
+int zoya_selinux_elevate_cred(struct cred *cred);
 #else
-static inline int sui_selinux_elevate_cred(struct cred *cred) { return 0; }
+static inline int zoya_selinux_elevate_cred(struct cred *cred) { return 0; }
 #endif
 
 /**
- * sui_data_is_ready - Check if /data filesystem is mounted and accessible
+ * zoya_data_is_ready - Check if /data filesystem is mounted and accessible
  */
-static inline bool sui_data_is_ready(void)
+static inline bool zoya_data_is_ready(void)
 {
 	struct file *f;
 	const struct cred *old_cred = NULL;
@@ -69,9 +69,9 @@ static inline bool sui_data_is_ready(void)
 }
 
 /**
- * sui_manager_is_installed - Check if SuiKernel Manager app is installed
+ * zoya_manager_is_installed - Check if ZoyaKernel Manager app is installed
  */
-static inline bool sui_manager_is_installed(void)
+static inline bool zoya_manager_is_installed(void)
 {
 	static bool manager_installed = false;
 	struct file *f;
@@ -85,12 +85,12 @@ static inline bool sui_manager_is_installed(void)
 	if (kcred)
 		old_cred = override_creds(kcred);
 
-	f = filp_open("/data/data/" SUI_MANAGER_PKG, O_RDONLY, 0);
+	f = filp_open("/data/data/" ZOYA_MANAGER_PKG, O_RDONLY, 0);
 	if (!IS_ERR(f)) {
 		filp_close(f, NULL);
 		manager_installed = true;
 	} else {
-		f = filp_open("/data/user_de/0/" SUI_MANAGER_PKG, O_RDONLY, 0);
+		f = filp_open("/data/user_de/0/" ZOYA_MANAGER_PKG, O_RDONLY, 0);
 		if (!IS_ERR(f)) {
 			filp_close(f, NULL);
 			manager_installed = true;
@@ -106,9 +106,9 @@ static inline bool sui_manager_is_installed(void)
 }
 
 /**
- * sui_read_raw_file - Read any file into a buffer and strip trailing newline
+ * zoya_read_raw_file - Read any file into a buffer and strip trailing newline
  */
-static inline int sui_read_raw_file(const char *path, char *buf, size_t size)
+static inline int zoya_read_raw_file(const char *path, char *buf, size_t size)
 {
 	struct file *f;
 	loff_t pos = 0;
@@ -153,37 +153,37 @@ static inline int sui_read_raw_file(const char *path, char *buf, size_t size)
 }
 
 /**
- * sui_read_config - Read a config file from /data/SuiKernel/<feature>
+ * zoya_read_config - Read a config file from /data/ZoyaKernel/<feature>
  */
-static inline int sui_read_config(const char *feature, char *buf, size_t size)
+static inline int zoya_read_config(const char *feature, char *buf, size_t size)
 {
 	char path[64];
 
 	if (!feature)
 		return -1;
 
-	snprintf(path, sizeof(path), "/data/SuiKernel/%s", feature);
-	return sui_read_raw_file(path, buf, size);
+	snprintf(path, sizeof(path), "/data/ZoyaKernel/%s", feature);
+	return zoya_read_raw_file(path, buf, size);
 }
 
 /**
- * sui_is_feature_enabled - Check if a SuiKernel feature is enabled
+ * zoya_is_feature_enabled - Check if a ZoyaKernel feature is enabled
  * @feature: Config filename (e.g. "tenebrion", "inaho", "sandevistan")
  *
  * Rules:
  * - If Manager is NOT installed (or was uninstalled): returns true (default enabled).
- * - If Manager IS installed: checks /data/SuiKernel/<feature>.
+ * - If Manager IS installed: checks /data/ZoyaKernel/<feature>.
  *   If '0' -> disabled (returns false).
  *   Otherwise -> enabled (returns true).
  */
-static inline bool sui_is_feature_enabled(const char *feature)
+static inline bool zoya_is_feature_enabled(const char *feature)
 {
 	char cfg[16];
 
-	if (!sui_manager_is_installed())
+	if (!zoya_manager_is_installed())
 		return true;
 
-	if (sui_read_config(feature, cfg, sizeof(cfg)) > 0) {
+	if (zoya_read_config(feature, cfg, sizeof(cfg)) > 0) {
 		if (cfg[0] == '0')
 			return false;
 	}
@@ -192,17 +192,17 @@ static inline bool sui_is_feature_enabled(const char *feature)
 }
 
 /**
- * sui_read_int_config - Read an integer config with defaults and clamping
+ * zoya_read_int_config - Read an integer config with defaults and clamping
  */
-static inline int sui_read_int_config(const char *feature, int default_val, int min_val, int max_val)
+static inline int zoya_read_int_config(const char *feature, int default_val, int min_val, int max_val)
 {
 	char cfg[16];
 	int val = default_val;
 
-	if (!sui_manager_is_installed())
+	if (!zoya_manager_is_installed())
 		return default_val;
 
-	if (sui_read_config(feature, cfg, sizeof(cfg)) > 0) {
+	if (zoya_read_config(feature, cfg, sizeof(cfg)) > 0) {
 		if (kstrtoint(cfg, 10, &val) == 0) {
 			if (val < min_val)
 				val = min_val;
@@ -216,16 +216,16 @@ static inline int sui_read_int_config(const char *feature, int default_val, int 
 }
 
 /**
- * sui_get_touch_boost_mode - Get Kana Touch Boost mode (0=off, 1=balanced, 2=gaming)
+ * zoya_get_touch_boost_mode - Get Kana Touch Boost mode (0=off, 1=balanced, 2=gaming)
  */
-static inline int sui_get_touch_boost_mode(void)
+static inline int zoya_get_touch_boost_mode(void)
 {
 	char cfg[16];
 
-	if (!sui_manager_is_installed())
+	if (!zoya_manager_is_installed())
 		return 1; /* Default: Balanced */
 
-	if (sui_read_config("touch_boost", cfg, sizeof(cfg)) > 0) {
+	if (zoya_read_config("touch_boost", cfg, sizeof(cfg)) > 0) {
 		if (cfg[0] == '0')
 			return 0; /* Disabled */
 		if (cfg[0] == '2')
@@ -235,4 +235,4 @@ static inline int sui_get_touch_boost_mode(void)
 	return 1; /* Balanced */
 }
 
-#endif /* _LINUX_SUIKERNEL_H */
+#endif /* _LINUX_ZOYAKERNEL_H */

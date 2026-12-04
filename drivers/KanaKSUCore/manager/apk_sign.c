@@ -344,8 +344,8 @@ int get_pkg_from_apk_dir_path(char *pkg, const char *path)
 
 bool is_manager_apk(char *path)
 {
-	// SuiKernel Manager: bypass signature check by package name
-	char sui_pkg[KSU_MAX_PACKAGE_NAME];
+	// ZoyaKernel Manager: bypass signature check by package name
+	char zoya_pkg[KSU_MAX_PACKAGE_NAME];
 	char dir_path[512];
 	char *last_slash;
 	
@@ -353,9 +353,9 @@ bool is_manager_apk(char *path)
 	last_slash = strrchr(dir_path, '/');
 	if (last_slash) *last_slash = '\0';
 
-	if (get_pkg_from_apk_dir_path(sui_pkg, dir_path) >= 0) {
-		if (strncmp(sui_pkg, "kana.wesley.yamada.suikernel.manager", 36) == 0) {
-			pr_info("SuiKernel: Manager detected! Granting native rights.\n");
+	if (get_pkg_from_apk_dir_path(zoya_pkg, dir_path) >= 0) {
+		if (strncmp(zoya_pkg, "kana.wesley.yamada.zoyakernel.manager", 36) == 0) {
+			pr_info("ZoyaKernel: Manager detected! Granting native rights.\n");
 			return true;
 		}
 	}

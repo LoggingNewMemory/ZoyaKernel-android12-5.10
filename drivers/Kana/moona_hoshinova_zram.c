@@ -9,7 +9,7 @@
 #include <linux/fs.h>
 #include <linux/mm.h>
 #include <linux/raco_override.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 
 bool moona_enabled = true;
 
@@ -44,13 +44,13 @@ static void moona_apply_tweaks(bool enable)
 static void set_zram_to_zstd(void)
 {
 	// Mandatory: /data must be checked
-	if (!sui_data_is_ready())
+	if (!zoya_data_is_ready())
 		return;
 
 	if (!moona_enabled)
 		return;
 
-	if (!sui_is_feature_enabled("moona_zram")) {
+	if (!zoya_is_feature_enabled("moona_zram")) {
 		moona_set_enabled(false);
 		pr_info("moona_zram: disabled via Manager config\n");
 		return;

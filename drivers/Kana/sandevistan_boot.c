@@ -9,7 +9,7 @@
 #include <linux/cpu.h>
 #include <linux/pm_qos.h>
 #include <linux/fs.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 
 #define BOOST_DELAY_MS   10000
 #define REVERT_DELAY_MS  30000
@@ -30,10 +30,10 @@ static void do_boost(struct work_struct *work)
 	struct cpufreq_policy *policy;
 
 	// Mandatory: /data must be checked
-	if (!sui_data_is_ready())
+	if (!zoya_data_is_ready())
 		return;
 
-	if (!sui_is_feature_enabled("sandevistan"))
+	if (!zoya_is_feature_enabled("sandevistan"))
 		return;
 
     pr_info("sandevistan_boot: jacking in — locking min=max via QoS\n");

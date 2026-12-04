@@ -12,7 +12,7 @@
 #include <linux/pm_qos.h>
 #include <linux/slab.h>
 #include <linux/cpumask.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 
 #define DPMS_PATH           "/sys/class/drm/card0-DSI-1/dpms"
 #define BACKLIGHT_PATH_1    "/sys/class/leds/lcd-backlight/brightness"
@@ -177,14 +177,14 @@ static void tenebrion_poll_worker(struct work_struct *work)
 	}
 
 	// 1. Primary check: Backlight brightness. "0" means screen off.
-	if (active_backlight_path && sui_read_raw_file(active_backlight_path, buf, sizeof(buf)) > 0) {
+	if (active_backlight_path && zoya_read_raw_file(active_backlight_path, buf, sizeof(buf)) > 0) {
 		if (buf[0] == '0' && buf[1] == '\0') {
 			currently_off = true;
 		}
 	}
 
 	// 2. Secondary check: DPMS state. "Off" means screen off.
-	if (sui_read_raw_file(DPMS_PATH, buf, sizeof(buf)) > 0) {
+	if (zoya_read_raw_file(DPMS_PATH, buf, sizeof(buf)) > 0) {
 		if (strncmp(buf, "Off", 3) == 0) {
 			currently_off = true;
 		}
@@ -225,7 +225,7 @@ static void tenebrion_init_worker(struct work_struct *work)
 	}
 
 	// Mandatory: /data must be checked
-	if (!sui_is_feature_enabled("tenebrion")) {
+	if (!zoya_is_feature_enabled("tenebrion")) {
 		tenebrion_set_enabled(false);
 		pr_info("tenebrion: disabled via Manager config\n");
 		return;
