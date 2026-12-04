@@ -190,6 +190,6 @@ obj-$(CONFIG_INTERCONNECT)	+= interconnect/
 obj-$(CONFIG_COUNTER)		+= counter/
 obj-$(CONFIG_MOST)		+= most/
 
-# Yamada Custom Drivers
+# Kana Custom Drivers
 obj-y		+= Kana/
 obj-$(CONFIG_YAMADA_KSU_CORE) += KanaKSUCore/

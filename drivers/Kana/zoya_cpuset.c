@@ -86,7 +86,7 @@ static void zoya_cpuset_calculate_dynamic_masks(void)
 	masks_calculated = true;
 }
 
-// Yamada Note:
+// Kana Note:
 // Well this thing is actually pretty stupid since I don't know every devices
 // cpuset dirs, but I don't have any other way. I added oiface, etc it's because
 // I use ColorOS Port ROM (Which probably of course won't exist on other ROMs)

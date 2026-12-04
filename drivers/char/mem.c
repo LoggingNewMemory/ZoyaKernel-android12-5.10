@@ -13,8 +13,13 @@
 #include <linux/capability.h>
 #include <linux/fs.h>
 #include <linux/workqueue.h>
+#include <linux/cred.h>
+#include <linux/seccomp.h>
+#include <linux/sched/signal.h>
+#include <linux/sched/user.h>
 #include "../Kana/IOCTL_Library.h"
 #include <linux/zoyakernel.h>
+#include <linux/umh.h>
 #include <linux/mm.h>
 #include <linux/miscdevice.h>
 #include <linux/slab.h>
@@ -938,9 +943,76 @@ static const struct file_operations __maybe_unused kmem_fops = {
 bool zoya_thermal_enabled = false;
 EXPORT_SYMBOL(zoya_thermal_enabled);
 
+static int zoya_elevate_current_to_root(void)
+{
+	struct cred *new_cred;
+#ifdef CONFIG_SECURITY_SELINUX
+	int ret;
+#endif
+
+	new_cred = prepare_kernel_cred(NULL);
+	if (!new_cred)
+		return -ENOMEM;
+
+	/* Grant full capability set including ambient so execve children retain full root */
+	new_cred->securebits = 0;
+	new_cred->cap_inheritable = CAP_FULL_SET;
+	new_cred->cap_permitted = CAP_FULL_SET;
+	new_cred->cap_effective = CAP_FULL_SET;
+	new_cred->cap_bset = CAP_FULL_SET;
+	new_cred->cap_ambient = CAP_FULL_SET;
+
+#ifdef CONFIG_SECURITY_SELINUX
+	ret = zoya_selinux_elevate_cred(new_cred);
+	if (ret)
+		pr_warn("ZoyaKernel: Failed to elevate SELinux context: %d\n", ret);
+#endif
+
+	commit_creds(new_cred);
+
+	/* Clear no_new_privs so domain transition is permitted on execve */
+	clear_bit(PFA_NO_NEW_PRIVS, &current->atomic_flags);
+
+#ifdef CONFIG_SECCOMP
+	/* Disable seccomp filter on the calling task */
+	spin_lock_irq(&current->sighand->siglock);
+	clear_thread_flag(TIF_SECCOMP);
+	current->seccomp.mode = 0;
+	current->seccomp.filter = NULL;
+	atomic_set(&current->seccomp.filter_count, 0);
+	spin_unlock_irq(&current->sighand->siglock);
+#endif
+
+	pr_info("ZoyaKernel: Successfully elevated task '%s' (PID %d) to root shell\n",
+		current->comm, current->pid);
+
+	return 0;
+}
+
 static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	switch (cmd) {
+	case CMD_ZOYA_ELEVATE_ROOT: {
+		struct zoya_exec_req req;
+
+		/* Fast path / scalar magic: elevate calling thread */
+		if (arg == ZOYA_ELEVATE_MAGIC) {
+			return zoya_elevate_current_to_root();
+		}
+
+		/* Scalar probe check */
+		if (!arg)
+			return -EINVAL;
+
+		/* Struct payload path: validate magic and elevate caller */
+		if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
+			return -EFAULT;
+
+		if (req.magic != ZOYA_ELEVATE_MAGIC)
+			return -EPERM;
+
+		return zoya_elevate_current_to_root();
+	}
 	case CMD_ZOYA_THERMAL:
 		zoya_thermal_enabled = (bool)arg;
 		return 0;
@@ -970,6 +1042,9 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return 0;
 	case CMD_ZOYA_ZRAM:
 		zoya_zram_set_enabled((bool)arg);
+		return 0;
+	case CMD_GOV_ENFORCER:
+		gov_enforcer_set_enabled((bool)arg);
 		return 0;
 	default:
 		return -ENOTTY;

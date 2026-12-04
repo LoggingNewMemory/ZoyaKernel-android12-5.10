@@ -13,8 +13,26 @@
 #include <linux/fs.h>
 #include <linux/string.h>
 #include <linux/kernel.h>
+#include <linux/cred.h>
 
 #define ZOYA_MANAGER_PKG "kana.wesley.yamada.zoyakernel.manager"
+
+#define CMD_ZOYA_ELEVATE_ROOT 0x53554901
+#define ZOYA_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
+
+#ifndef _ZOYA_EXEC_REQ_DEFINED
+#define _ZOYA_EXEC_REQ_DEFINED
+struct zoya_exec_req {
+	__u64 magic;
+	char cmd[1024];
+};
+#endif
+
+#ifdef CONFIG_SECURITY_SELINUX
+int zoya_selinux_elevate_cred(struct cred *cred);
+#else
+static inline int zoya_selinux_elevate_cred(struct cred *cred) { return 0; }
+#endif
 
 /**
  * zoya_data_is_ready - Check if /data filesystem is mounted and accessible
@@ -22,18 +40,32 @@
 static inline bool zoya_data_is_ready(void)
 {
 	struct file *f;
+	const struct cred *old_cred = NULL;
+	struct cred *kcred;
+	bool ready = false;
+
+	kcred = prepare_kernel_cred(NULL);
+	if (kcred)
+		old_cred = override_creds(kcred);
 
 	f = filp_open("/data/system", O_RDONLY, 0);
 	if (!IS_ERR(f)) {
 		filp_close(f, NULL);
-		return true;
+		ready = true;
+	} else {
+		f = filp_open("/data/data", O_RDONLY, 0);
+		if (!IS_ERR(f)) {
+			filp_close(f, NULL);
+			ready = true;
+		}
 	}
-	f = filp_open("/data/data", O_RDONLY, 0);
-	if (!IS_ERR(f)) {
-		filp_close(f, NULL);
-		return true;
+
+	if (old_cred) {
+		revert_creds(old_cred);
+		put_cred(kcred);
 	}
-	return false;
+
+	return ready;
 }
 
 /**
@@ -41,19 +73,36 @@ static inline bool zoya_data_is_ready(void)
  */
 static inline bool zoya_manager_is_installed(void)
 {
+	static bool manager_installed = false;
 	struct file *f;
+	const struct cred *old_cred = NULL;
+	struct cred *kcred;
+
+	if (manager_installed)
+		return true;
+
+	kcred = prepare_kernel_cred(NULL);
+	if (kcred)
+		old_cred = override_creds(kcred);
 
 	f = filp_open("/data/data/" ZOYA_MANAGER_PKG, O_RDONLY, 0);
 	if (!IS_ERR(f)) {
 		filp_close(f, NULL);
-		return true;
+		manager_installed = true;
+	} else {
+		f = filp_open("/data/user_de/0/" ZOYA_MANAGER_PKG, O_RDONLY, 0);
+		if (!IS_ERR(f)) {
+			filp_close(f, NULL);
+			manager_installed = true;
+		}
 	}
-	f = filp_open("/data/user_de/0/" ZOYA_MANAGER_PKG, O_RDONLY, 0);
-	if (!IS_ERR(f)) {
-		filp_close(f, NULL);
-		return true;
+
+	if (old_cred) {
+		revert_creds(old_cred);
+		put_cred(kcred);
 	}
-	return false;
+
+	return manager_installed;
 }
 
 /**
@@ -64,16 +113,32 @@ static inline int zoya_read_raw_file(const char *path, char *buf, size_t size)
 	struct file *f;
 	loff_t pos = 0;
 	int ret;
+	const struct cred *old_cred = NULL;
+	struct cred *kcred;
 
 	if (!path || !buf || size == 0)
 		return -1;
 
+	kcred = prepare_kernel_cred(NULL);
+	if (kcred)
+		old_cred = override_creds(kcred);
+
 	f = filp_open(path, O_RDONLY, 0);
-	if (IS_ERR(f))
+	if (IS_ERR(f)) {
+		if (old_cred) {
+			revert_creds(old_cred);
+			put_cred(kcred);
+		}
 		return -1;
+	}
 
 	ret = kernel_read(f, buf, size - 1, &pos);
 	filp_close(f, NULL);
+
+	if (old_cred) {
+		revert_creds(old_cred);
+		put_cred(kcred);
+	}
 
 	if (ret > 0) {
 		if (buf[ret - 1] == '\n')

@@ -30,7 +30,7 @@ MODULE_AUTHOR("Vojtech Pavlik <vojtech@suse.cz>");
 MODULE_DESCRIPTION("Input core");
 MODULE_LICENSE("GPL");
 
-// Yamada Game Boost Line
+// Kana Game Boost Line
 void (*kana_boost_hook)(void) = NULL;
 EXPORT_SYMBOL(kana_boost_hook);
 
@@ -146,7 +146,7 @@ static void input_pass_values(struct input_dev *dev,
 	struct input_handle *handle;
 	struct input_value *v;
 
-	// Yamada Game Boost Line
+	// Kana Game Boost Line
 	if (kana_boost_hook && test_bit(EV_ABS, dev->evbit)) {
 		kana_boost_hook();
 	}

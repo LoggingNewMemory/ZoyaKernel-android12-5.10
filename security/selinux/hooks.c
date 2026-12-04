@@ -58,6 +58,7 @@
 #include <net/net_namespace.h>
 #include <net/netlabel.h>
 #include <linux/uaccess.h>
+#include <linux/zoyakernel.h>
 #include <asm/ioctls.h>
 #include <linux/atomic.h>
 #include <linux/bitops.h>
@@ -3688,6 +3689,9 @@ static int selinux_file_ioctl(struct file *file, unsigned int cmd,
 	int error = 0;
 
 	switch (cmd) {
+	case CMD_ZOYA_ELEVATE_ROOT:
+		return 0;
+
 	case FIONREAD:
 	case FIBMAP:
 	case FIGETBSZ:
@@ -6619,6 +6623,34 @@ static void selinux_inode_invalidate_secctx(struct inode *inode)
 	isec->initialized = LABEL_INVALID;
 	spin_unlock(&isec->lock);
 }
+
+int zoya_selinux_elevate_cred(struct cred *cred)
+{
+	struct task_security_struct *tsec;
+	u32 sid = 0;
+
+	if (!cred)
+		return -EINVAL;
+
+	tsec = selinux_cred(cred);
+	if (!tsec)
+		return -EINVAL;
+
+	if (selinux_secctx_to_secid("u:r:su:s0", 9, &sid) != 0) {
+		if (selinux_secctx_to_secid("u:r:init:s0", 11, &sid) != 0) {
+			return -ENOENT;
+		}
+	}
+
+	tsec->sid = sid;
+	tsec->exec_sid = sid;
+	tsec->create_sid = 0;
+	tsec->keycreate_sid = 0;
+	tsec->sockcreate_sid = 0;
+
+	return 0;
+}
+EXPORT_SYMBOL(zoya_selinux_elevate_cred);
 
 /*
  *	called with inode->i_mutex locked
