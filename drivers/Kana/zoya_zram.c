@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// drivers/Kana/moona_hoshinova_zram.c
-// Moona Hoshinova ZRAM Enforcer — forces zstd comp_algorithm
+// drivers/Kana/zoya_zram.c
+// Zoya ZRAM Enforcer — forces zstd comp_algorithm
 // Author: Kana Wesley Yamada
 
 #include <linux/module.h>
@@ -11,11 +11,11 @@
 #include <linux/raco_override.h>
 #include <linux/zoyakernel.h>
 
-bool moona_enabled = true;
+bool zoya_zram_enabled = true;
 
-void moona_set_enabled(bool enabled);
+void zoya_zram_set_enabled(bool enabled);
 
-static void moona_apply_tweaks(bool enable)
+static void zoya_zram_apply_tweaks(bool enable)
 {
 	struct file *filp;
 	loff_t pos;
@@ -47,39 +47,39 @@ static void set_zram_to_zstd(void)
 	if (!zoya_data_is_ready())
 		return;
 
-	if (!moona_enabled)
+	if (!zoya_zram_enabled)
 		return;
 
-	if (!zoya_is_feature_enabled("moona_zram")) {
-		moona_set_enabled(false);
-		pr_info("moona_zram: disabled via Manager config\n");
+	if (!zoya_is_feature_enabled("zoya_zram")) {
+		zoya_zram_set_enabled(false);
+		pr_info("zoya_zram: disabled via Manager config\n");
 		return;
 	}
 
-	moona_apply_tweaks(true);
+	zoya_zram_apply_tweaks(true);
 }
 
-void moona_set_enabled(bool enabled)
+void zoya_zram_set_enabled(bool enabled)
 {
-	moona_enabled = enabled;
-	moona_apply_tweaks(enabled);
+	zoya_zram_enabled = enabled;
+	zoya_zram_apply_tweaks(enabled);
 }
-EXPORT_SYMBOL(moona_set_enabled);
+EXPORT_SYMBOL(zoya_zram_set_enabled);
 
-static int __init moona_hoshinova_zram_init(void)
+static int __init zoya_zram_init(void)
 {
 	int err;
 
-	err = raco_register_rc_override(set_zram_to_zstd, "moona_zram_flag");
+	err = raco_register_rc_override(set_zram_to_zstd, "zoya_zram_flag");
 	if (err) {
-		pr_err("moona_zram: Failed to register with Raco!\n");
+		pr_err("zoya_zram: Failed to register with Raco!\n");
 	} else {
-		pr_info("moona_zram: standing by for /data initialization\n");
+		pr_info("zoya_zram: standing by for /data initialization\n");
 	}
 
 	return 0;
 }
-late_initcall(moona_hoshinova_zram_init);
+late_initcall(zoya_zram_init);
 
 MODULE_LICENSE("GPL v3");
 MODULE_DESCRIPTION("Enforce zstd as default ZRAM and ZRAM Tweaks");

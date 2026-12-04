@@ -1,4 +1,4 @@
-menu "Yamada Custom Android Drivers"
+menu "Kana Custom Android Drivers"
 
 config OCHINAI_INAHO
 	tristate "Ochinai Inaho — SCHED_FIFO + PM QoS tuning"
@@ -7,7 +7,7 @@ config OCHINAI_INAHO
 	  Boosts audio threads to SCHED_FIFO priority, locks CPU latency
 	  via PM QoS.
 
-config SPARXIE_SWAP_TUNER
+config ZOYA_SWAP_TUNER
 	tristate "Tune the swappiness value"
 	help
 	  Change the value of the swappiness, by this I make it 30 check
@@ -20,23 +20,23 @@ config RACO_RC_OVERRIDE
 	  To counter the sysfs write by rogue vendor init.rc scripts during boot.
 	  Please see include/linux/raco_override.h
 
-config PAVOLIA_REINE_RESETPROP
-	tristate "Pavolia Reine API resetprop tool"
+config ZOYA_RESETPROP
+	tristate "Zoya API resetprop tool"
 	depends on KSU || YAMADA_KSU_CORE
 	default y
 	help
-	  Please see the required Patches for this (See Builder/PavoliaReinePatch.sh)
-	  And please see include/linux/pavolia_reine_setprop.h
+	  Please see the required Patches for this (See Builder/ZoyaSetpropPatch.sh)
+	  And please see include/linux/zoya_setprop.h
 
-config SANDEVISTAN_BOOT
-	tristate "Sandevistan Boot — temporary performance governor boost"
+config ZOYA_BOOT
+	tristate "Zoya Boot — temporary performance governor boost"
 	depends on CPU_FREQ && CPU_FREQ_GOV_PERFORMANCE && CPU_FREQ_GOV_SCHEDUTIL
 	help
 	  Sets the CPUfreq governor to 'performance' during boot for
 	  BOOST_DELAY_SEC seconds, then reverts to 'schedutil'.
 
-config YAMADA_TOUCH_BOOST
-	tristate "Yamada Touch Boost — CPU input boost + schedutil tuning"
+config KANA_TOUCH_BOOST
+	tristate "Kana Touch Boost — CPU input boost + schedutil tuning"
 	depends on CPU_FREQ && CPU_FREQ_GOV_SCHEDUTIL && INPUT
 	help
 	  Boosts CPU to max frequency and sets schedutil rate_limit_us
@@ -58,38 +58,38 @@ config SCHEDUTIL_ENFORCER
 	  my eye I don't want to see it. Feel free to use this as reference if
 	  you want to change the governor with your own choice. Say Y or N
 
-config YAMADA_DEV_IDENTIFICATION
+config KANA_DEV_IDENTIFICATION
 	tristate "Identification of this kernel developer IS"
-	depends on PAVOLIA_REINE_RESETPROP
+	depends on ZOYA_RESETPROP
 	help
-	  This is actually to test PAVOLIA_REINE_SETPROP but eh, it would be a
+	  This is actually to test ZOYA_SETPROP but eh, it would be a
 	  good Identification that this kernel is make by me anyway. This will
-	  be also an example usage of PAVOLIA_REINE_SETPROP API
+	  be also an example usage of ZOYA_SETPROP API
 
-config AYUNDA_RISU_SAFEPROP
+config ZOYA_SAFEPROP
 	tristate "Spoof some props for reduced root detection"
-	depends on PAVOLIA_REINE_RESETPROP
+	depends on ZOYA_RESETPROP
 	help
 	  Set some props using resetprop in order to fix some detection. This
 	  However not magically gives your device locked state, spoof basic
 	  Google integrity, this only help reduce detection of banking apps 
 	  on your devices
 
-config AIRANI_IOFIFTEEN_CPUSET
+config ZOYA_CPUSET
 	tristate "Maximum CPUSet tweaks"
 	depends on RACO_RC_OVERRIDE
 	help
 	  Some devices not set max CPU cores to the max, to fix this. Let's
 	  just make this. This also helpful if PowerHAL try to change it -_-
 
-config ANYA_MELFISSA_THERMAL
-	tristate "Anya Disable Thermal — kernel-side thermal zone disabler"
+config ZOYA_THERMAL
+	tristate "Zoya Disable Thermal — kernel-side thermal zone disabler"
 	depends on CPU_FREQ
 	help
 	  Disables all thermal zones at boot by writing 'disabled'
 	  to each thermal zone's mode sysfs node.
 
-config MOONA_HOSHINOVA_ZRAM
+config ZOYA_ZRAM
 	tristate "ZRAM Tweaks and Override vendor init rc"
 	depends on RACO_RC_OVERRIDE
 	help
@@ -105,7 +105,7 @@ config KANAGAWA_PERMISSIVE
 	  Make ROM permissive via Kernel side. This will also append -PERMISSIVE
 	  to the kernel uname.
 
-config KUREIJI_OLLIE_AFFINITY
+config ZOYA_AFFINITY
 	tristate "Modifies kswapd to highest CPU cores"
 	depends on RACO_RC_OVERRIDE
 	help

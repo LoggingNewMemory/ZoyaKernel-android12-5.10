@@ -103,7 +103,7 @@ static inline int zoya_read_config(const char *feature, char *buf, size_t size)
 
 /**
  * zoya_is_feature_enabled - Check if a ZoyaKernel feature is enabled
- * @feature: Config filename (e.g. "tenebrion", "inaho", "sandevistan")
+ * @feature: Config filename (e.g. "tenebrion", "inaho", "zoya_boot")
  *
  * Rules:
  * - If Manager is NOT installed (or was uninstalled): returns true (default enabled).
@@ -151,7 +151,7 @@ static inline int zoya_read_int_config(const char *feature, int default_val, int
 }
 
 /**
- * zoya_get_touch_boost_mode - Get Yamada Touch Boost mode (0=off, 1=balanced, 2=gaming)
+ * zoya_get_touch_boost_mode - Get Kana Touch Boost mode (0=off, 1=balanced, 2=gaming)
  */
 static inline int zoya_get_touch_boost_mode(void)
 {

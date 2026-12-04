@@ -935,23 +935,23 @@ static const struct file_operations __maybe_unused kmem_fops = {
 };
 
 
-bool anya_thermal_enabled = false;
-EXPORT_SYMBOL(anya_thermal_enabled);
+bool zoya_thermal_enabled = false;
+EXPORT_SYMBOL(zoya_thermal_enabled);
 
 static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	switch (cmd) {
-	case CMD_ANYA_THERMAL:
-		anya_thermal_enabled = (bool)arg;
+	case CMD_ZOYA_THERMAL:
+		zoya_thermal_enabled = (bool)arg;
 		return 0;
-	case CMD_YAMADA_TOUCH_BOOST_DISABLE:
-		yamada_touch_boost_set_mode(0);
+	case CMD_KANA_TOUCH_BOOST_DISABLE:
+		kana_touch_boost_set_mode(0);
 		return 0;
-	case CMD_YAMADA_TOUCH_BOOST_BALANCED:
-		yamada_touch_boost_set_mode(1);
+	case CMD_KANA_TOUCH_BOOST_BALANCED:
+		kana_touch_boost_set_mode(1);
 		return 0;
-	case CMD_YAMADA_TOUCH_BOOST_GAMING:
-		yamada_touch_boost_set_mode(2);
+	case CMD_KANA_TOUCH_BOOST_GAMING:
+		kana_touch_boost_set_mode(2);
 		return 0;
 	case CMD_INAHO_AUDIO:
 		inaho_set_enabled((bool)arg);
@@ -959,17 +959,17 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case CMD_TENEBRION:
 		tenebrion_set_enabled((bool)arg);
 		return 0;
-	case CMD_SPARXIE_SWAP:
-		sparxie_set_swappiness((int)arg);
+	case CMD_ZOYA_SWAP:
+		zoya_set_swappiness((int)arg);
 		return 0;
-	case CMD_AIRANI_CPUSET:
-		airani_enabled = (bool)arg;
+	case CMD_ZOYA_CPUSET:
+		zoya_cpuset_enabled = (bool)arg;
 		return 0;
-	case CMD_SANDEVISTAN:
-		sandevistan_enabled = (bool)arg;
+	case CMD_ZOYA_BOOT:
+		zoya_boot_enabled = (bool)arg;
 		return 0;
-	case CMD_MOONA_ZRAM:
-		moona_set_enabled((bool)arg);
+	case CMD_ZOYA_ZRAM:
+		zoya_zram_set_enabled((bool)arg);
 		return 0;
 	default:
 		return -ENOTTY;
@@ -1150,29 +1150,29 @@ static int __init chr_dev_init(void)
 
 fs_initcall(chr_dev_init);
 
-#ifdef CONFIG_ANYA_MELFISSA_THERMAL
-static struct delayed_work anya_init_work;
+#ifdef CONFIG_ZOYA_THERMAL
+static struct delayed_work zoya_thermal_work;
 
-static void anya_init_worker(struct work_struct *work)
+static void zoya_thermal_worker(struct work_struct *work)
 {
 	// Mandatory: /data must be checked
-	if (!zoya_is_feature_enabled("anya_thermal")) {
-		anya_thermal_enabled = false;
-		pr_info("anya_thermal: disabled via Manager config\n");
+	if (!zoya_is_feature_enabled("zoya_thermal")) {
+		zoya_thermal_enabled = false;
+		pr_info("zoya_thermal: disabled via Manager config\n");
 		return;
 	}
 
-	anya_thermal_enabled = true;
-	pr_info("anya_thermal: active (temperature spoofing to 30C)\n");
+	zoya_thermal_enabled = true;
+	pr_info("zoya_thermal: active (temperature spoofing to 30C)\n");
 }
 
-static int __init anya_thermal_init(void)
+static int __init zoya_thermal_init(void)
 {
-	INIT_DELAYED_WORK(&anya_init_work, anya_init_worker);
-	schedule_delayed_work(&anya_init_work, msecs_to_jiffies(15000));
+	INIT_DELAYED_WORK(&zoya_thermal_work, zoya_thermal_worker);
+	schedule_delayed_work(&zoya_thermal_work, msecs_to_jiffies(15000));
 
-	pr_info("anya_thermal: standing by for /data initialization\n");
+	pr_info("zoya_thermal: standing by for /data initialization\n");
 	return 0;
 }
-late_initcall(anya_thermal_init);
+late_initcall(zoya_thermal_init);
 #endif
