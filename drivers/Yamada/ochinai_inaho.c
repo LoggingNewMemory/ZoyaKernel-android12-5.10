@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // ochinai_inaho.c
 // Ochinai Inaho — SCHED_FIFO boost + PM QoS
-// Author: Kanagawa Yamada
+// Author: Kana Wesley Yamada
 
 #include <linux/kprobes.h>
 #include <linux/module.h>
@@ -21,7 +21,7 @@
 #include <linux/string.h>
 #include <linux/atomic.h>
 #include <linux/pid.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include <uapi/linux/sched/types.h>
 
 #define ENGAGE_DELAY_MS     20000
@@ -145,7 +145,7 @@ static void inaho_init_worker(struct work_struct *work)
 	}
 
 	// Mandatory: /data must be checked
-	if (!sui_is_feature_enabled("inaho")) {
+	if (!zoya_is_feature_enabled("inaho")) {
 		inaho_set_enabled(false);
 		pr_info("inaho: disabled via Manager config\n");
 		return;
@@ -194,5 +194,5 @@ module_init(inaho_audio_enhance_init);
 module_exit(inaho_audio_enhance_exit);
 
 MODULE_LICENSE("GPL v3");
-MODULE_AUTHOR("Kanagawa Yamada");
+MODULE_AUTHOR("Kana Wesley Yamada");
 MODULE_DESCRIPTION("Ochinai Inaho");

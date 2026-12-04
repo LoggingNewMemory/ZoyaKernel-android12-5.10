@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Yamada Touch Boost — Schedutil Hook Edition
-// Author: Kanagawa Yamada
+// Author: Kana Wesley Yamada
 
 #include <linux/module.h>
 #include <linux/workqueue.h>
 #include <linux/input.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include "IOCTL_Library.h"
 
 /* Hook from drivers/input/input.c */
@@ -67,7 +67,7 @@ static void touch_boost_init_worker(struct work_struct *work)
 	int mode;
 
 	// Mandatory: /data must be checked
-	mode = sui_get_touch_boost_mode();
+	mode = zoya_get_touch_boost_mode();
 	yamada_touch_boost_set_mode(mode);
 }
 
@@ -96,5 +96,5 @@ module_init(yamada_touch_boost_init);
 module_exit(yamada_touch_boost_exit);
 
 MODULE_LICENSE("GPL v3");
-MODULE_AUTHOR("Kanagawa Yamada");
+MODULE_AUTHOR("Kana Wesley Yamada");
 MODULE_DESCRIPTION("Yamada Touch Boost — Schedutil Direct Hook Edition");

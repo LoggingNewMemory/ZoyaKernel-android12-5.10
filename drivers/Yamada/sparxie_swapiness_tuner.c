@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // sparxie_swapiness_tuner.c
 // Sparxie Swappiness Tuner — Delegated to Raco Engine API
-// Author: Kanagawa Yamada
+// Author: Kana Wesley Yamada
 
 #include <linux/module.h>
 #include <linux/init.h>
@@ -10,7 +10,7 @@
 #include <linux/mm.h>
 #include <linux/fs.h>
 #include <linux/raco_override.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 
 int sparxie_swappiness_val = 30;
 
@@ -21,14 +21,14 @@ extern int vm_swappiness;
 static void apply_swappiness_cb(void)
 {
 	// Mandatory: /data must be checked
-	if (!sui_data_is_ready())
+	if (!zoya_data_is_ready())
 		return;
 
-	if (!sui_is_feature_enabled("sparxie"))
+	if (!zoya_is_feature_enabled("sparxie"))
 		return;
 
-	if (sui_manager_is_installed())
-		sparxie_swappiness_val = sui_read_int_config("swappiness", sparxie_swappiness_val, 10, 100);
+	if (zoya_manager_is_installed())
+		sparxie_swappiness_val = zoya_read_int_config("swappiness", sparxie_swappiness_val, 10, 100);
 
 	vm_swappiness = sparxie_swappiness_val;
 }
@@ -65,5 +65,5 @@ module_init(sparxie_swap_init);
 module_exit(sparxie_swap_exit);
 
 MODULE_LICENSE("GPL v3");
-MODULE_AUTHOR("Kanagawa Yamada");
+MODULE_AUTHOR("Kana Wesley Yamada");
 MODULE_DESCRIPTION("Sparxie Swappiness Tuner — Hooked to Raco Override Engine");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // airani_iofifteen_cpuset.c
 // Airani Iofifteen — Maximum CPUSet Tweaks (Raco API)
-// Author: Kanagawa Yamada
+// Author: Kana Wesley Yamada
 
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -14,7 +14,7 @@
 #include <linux/rcupdate.h>
 #include <linux/string.h>
 #include <linux/raco_override.h>
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 
 #define ENGAGE_DELAY_MS     20000
 #define CPUSET_SCAN_MS       5000
@@ -94,13 +94,13 @@ static void airani_calculate_dynamic_masks(void)
 static void airani_execute_cpuset_override(void)
 {
 	// Mandatory: /data must be checked
-	if (!sui_data_is_ready())
+	if (!zoya_data_is_ready())
 		return;
 
 	if (!airani_enabled)
 		return;
 
-	if (!sui_is_feature_enabled("airani")) {
+	if (!zoya_is_feature_enabled("airani")) {
 		airani_enabled = false;
 		pr_info("iofi: disabled via Manager config\n");
 		return;
@@ -158,5 +158,5 @@ module_init(airani_cpuset_init);
 module_exit(airani_cpuset_exit);
 
 MODULE_LICENSE("GPL v3");
-MODULE_AUTHOR("Kanagawa Yamada");
+MODULE_AUTHOR("Kana Wesley Yamada");
 MODULE_DESCRIPTION("Airani Iofifteen — Maximum CPUSet Tweaks");

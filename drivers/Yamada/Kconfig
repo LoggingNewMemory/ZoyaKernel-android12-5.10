@@ -25,7 +25,7 @@ config PAVOLIA_REINE_RESETPROP
 	depends on KSU || YAMADA_KSU_CORE
 	default y
 	help
-	  Please see the required Patches for this (See Bulder/PavoliaReinePatch.sh)
+	  Please see the required Patches for this (See Builder/PavoliaReinePatch.sh)
 	  And please see include/linux/pavolia_reine_setprop.h
 
 config SANDEVISTAN_BOOT

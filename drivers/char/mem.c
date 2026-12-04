@@ -14,7 +14,7 @@
 #include <linux/fs.h>
 #include <linux/workqueue.h>
 #include "../Yamada/IOCTL_Library.h"
-#include <linux/suikernel.h>
+#include <linux/zoyakernel.h>
 #include <linux/mm.h>
 #include <linux/miscdevice.h>
 #include <linux/slab.h>
@@ -1156,7 +1156,7 @@ static struct delayed_work anya_init_work;
 static void anya_init_worker(struct work_struct *work)
 {
 	// Mandatory: /data must be checked
-	if (!sui_is_feature_enabled("anya_thermal")) {
+	if (!zoya_is_feature_enabled("anya_thermal")) {
 		anya_thermal_enabled = false;
 		pr_info("anya_thermal: disabled via Manager config\n");
 		return;

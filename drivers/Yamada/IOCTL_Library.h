@@ -3,7 +3,7 @@
 
 #include <linux/types.h>
 
-/* Global variables for SuiKernel Manager IOCTL */
+/* Global variables for ZoyaKernel Manager IOCTL */
 extern bool anya_thermal_enabled;
 extern void yamada_touch_boost_off(void);
 extern void yamada_touch_boost_set_mode(int mode);
