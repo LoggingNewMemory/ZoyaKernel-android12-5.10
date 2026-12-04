@@ -20,9 +20,6 @@ extern void (*kana_boost_hook)(void);
 bool kana_touch_boost_enabled = true;
 int kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
 
-bool kana_touch_boost_enabled = true;
-int kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
-
 static unsigned long boost_active;
 static struct work_struct boost_on_work;
 static struct delayed_work boost_off_work;
@@ -108,12 +105,6 @@ void kana_touch_boost_off(void)
 }
 EXPORT_SYMBOL(kana_touch_boost_off);
 
-void kana_touch_boost_off(void)
-{
-	kana_touch_boost_off();
-}
-EXPORT_SYMBOL(kana_touch_boost_off);
-
 static void kana_touch_boost_trigger(void)
 {
 	if (!test_and_set_bit(0, &boost_active)) {
@@ -127,31 +118,20 @@ void kana_touch_boost_set_mode(int mode)
 {
 	if (mode == 0) {
 		kana_touch_boost_enabled = false;
-		kana_touch_boost_enabled = false;
 		WRITE_ONCE(kana_boost_hook, NULL);
 		kana_touch_boost_off();
 		pr_info("kana_touch_boost: disabled\n");
 	} else if (mode == 2) {
 		kana_touch_boost_enabled = true;
-		kana_touch_boost_enabled = true;
-		kana_touch_boost_duration = BOOST_DURATION_GAMING_MS;
 		kana_touch_boost_duration = BOOST_DURATION_GAMING_MS;
 		WRITE_ONCE(kana_boost_hook, kana_touch_boost_trigger);
 		pr_info("kana_touch_boost: gaming mode (300ms)\n");
 	} else {
 		kana_touch_boost_enabled = true;
-		kana_touch_boost_enabled = true;
-		kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
 		kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
 		WRITE_ONCE(kana_boost_hook, kana_touch_boost_trigger);
 		pr_info("kana_touch_boost: balanced mode (100ms)\n");
 	}
-}
-EXPORT_SYMBOL(kana_touch_boost_set_mode);
-
-void kana_touch_boost_set_mode(int mode)
-{
-	kana_touch_boost_set_mode(mode);
 }
 EXPORT_SYMBOL(kana_touch_boost_set_mode);
 
