@@ -26,17 +26,17 @@ extern void ksu_throne_tracker_exit(void);
 struct cred *ksu_cred = NULL;
 EXPORT_SYMBOL(ksu_cred);
 
-char pavolia_rc_buf[4096] = {0};
-size_t pavolia_rc_len = 0;
+char zoya_rc_buf[4096] = {0};
+size_t zoya_rc_len = 0;
 
-void ksu_pavolia_add_prop(const char *prop, const char *val)
+void ksu_zoya_add_prop(const char *prop, const char *val)
 {
 	char buf[256];
 	snprintf(buf, sizeof(buf), "\non property:sys.boot_completed=1\n    setprop %s \"%s\"\n", prop, val);
-	strlcat(pavolia_rc_buf, buf, sizeof(pavolia_rc_buf));
-	pavolia_rc_len = strlen(pavolia_rc_buf);
+	strlcat(zoya_rc_buf, buf, sizeof(zoya_rc_buf));
+	zoya_rc_len = strlen(zoya_rc_buf);
 }
-EXPORT_SYMBOL(ksu_pavolia_add_prop);
+EXPORT_SYMBOL(ksu_zoya_add_prop);
 
 static int __init yamada_ksu_core_init(void)
 {

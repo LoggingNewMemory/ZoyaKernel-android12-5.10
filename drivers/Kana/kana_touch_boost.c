@@ -12,7 +12,7 @@
 #include "IOCTL_Library.h"
 
 /* Hook from drivers/input/input.c */
-extern void (*yamada_boost_hook)(void);
+extern void (*kana_boost_hook)(void);
 
 #define BOOST_DURATION_BALANCED_MS 100
 #define BOOST_DURATION_GAMING_MS   300
@@ -20,8 +20,8 @@ extern void (*yamada_boost_hook)(void);
 bool kana_touch_boost_enabled = true;
 int kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
 
-bool yamada_touch_boost_enabled = true;
-int yamada_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
+bool kana_touch_boost_enabled = true;
+int kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
 
 static unsigned long boost_active;
 static struct work_struct boost_on_work;
@@ -108,11 +108,11 @@ void kana_touch_boost_off(void)
 }
 EXPORT_SYMBOL(kana_touch_boost_off);
 
-void yamada_touch_boost_off(void)
+void kana_touch_boost_off(void)
 {
 	kana_touch_boost_off();
 }
-EXPORT_SYMBOL(yamada_touch_boost_off);
+EXPORT_SYMBOL(kana_touch_boost_off);
 
 static void kana_touch_boost_trigger(void)
 {
@@ -127,33 +127,33 @@ void kana_touch_boost_set_mode(int mode)
 {
 	if (mode == 0) {
 		kana_touch_boost_enabled = false;
-		yamada_touch_boost_enabled = false;
-		WRITE_ONCE(yamada_boost_hook, NULL);
+		kana_touch_boost_enabled = false;
+		WRITE_ONCE(kana_boost_hook, NULL);
 		kana_touch_boost_off();
 		pr_info("kana_touch_boost: disabled\n");
 	} else if (mode == 2) {
 		kana_touch_boost_enabled = true;
-		yamada_touch_boost_enabled = true;
+		kana_touch_boost_enabled = true;
 		kana_touch_boost_duration = BOOST_DURATION_GAMING_MS;
-		yamada_touch_boost_duration = BOOST_DURATION_GAMING_MS;
-		WRITE_ONCE(yamada_boost_hook, kana_touch_boost_trigger);
+		kana_touch_boost_duration = BOOST_DURATION_GAMING_MS;
+		WRITE_ONCE(kana_boost_hook, kana_touch_boost_trigger);
 		pr_info("kana_touch_boost: gaming mode (300ms)\n");
 	} else {
 		kana_touch_boost_enabled = true;
-		yamada_touch_boost_enabled = true;
+		kana_touch_boost_enabled = true;
 		kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
-		yamada_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
-		WRITE_ONCE(yamada_boost_hook, kana_touch_boost_trigger);
+		kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
+		WRITE_ONCE(kana_boost_hook, kana_touch_boost_trigger);
 		pr_info("kana_touch_boost: balanced mode (100ms)\n");
 	}
 }
 EXPORT_SYMBOL(kana_touch_boost_set_mode);
 
-void yamada_touch_boost_set_mode(int mode)
+void kana_touch_boost_set_mode(int mode)
 {
 	kana_touch_boost_set_mode(mode);
 }
-EXPORT_SYMBOL(yamada_touch_boost_set_mode);
+EXPORT_SYMBOL(kana_touch_boost_set_mode);
 
 static void kana_qos_cleanup(void)
 {
@@ -194,7 +194,7 @@ static int __init kana_touch_boost_init(void)
 
 static void __exit kana_touch_boost_exit(void)
 {
-	WRITE_ONCE(yamada_boost_hook, NULL);
+	WRITE_ONCE(kana_boost_hook, NULL);
 	cancel_delayed_work_sync(&touch_boost_init_work);
 	kana_touch_boost_off();
 	kana_qos_cleanup();

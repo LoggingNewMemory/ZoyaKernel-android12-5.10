@@ -21,8 +21,8 @@
 #include <trace/events/thermal.h>
 #include "thermal_core.h"
 
-#ifdef CONFIG_ANYA_MELFISSA_THERMAL
-extern bool anya_thermal_enabled;
+#ifdef CONFIG_ZOYA_THERMAL
+extern bool zoya_thermal_enabled;
 #endif
 
 int get_tz_trend(struct thermal_zone_device *tz, int trip)
@@ -79,7 +79,7 @@ EXPORT_SYMBOL(get_thermal_instance);
  */
 
  /*
- Anya Thermal Line
+ Zoya Thermal Line
  This one is modified by Kana Wesley Yamada to make the Temp spoof to 30
  */
 int thermal_zone_get_temp(struct thermal_zone_device *tz, int *temp)
@@ -117,10 +117,10 @@ int thermal_zone_get_temp(struct thermal_zone_device *tz, int *temp)
 			*temp = tz->emul_temperature;
 	}
 
-#ifdef CONFIG_ANYA_MELFISSA_THERMAL
-	// Modification of Anya Thermal. Scale down high temperatures
+#ifdef CONFIG_ZOYA_THERMAL
+	// Modification of Zoya Thermal. Scale down high temperatures
 	// so it stays cool but still dynamic to avoid HAL crashes.
-	if (!ret && temp && *temp > 30000 && anya_thermal_enabled) {
+	if (!ret && temp && *temp > 30000 && zoya_thermal_enabled) {
 		*temp = 30000 + ((*temp - 30000) / 8);
 		if (*temp > 40000)
 			*temp = 40000;

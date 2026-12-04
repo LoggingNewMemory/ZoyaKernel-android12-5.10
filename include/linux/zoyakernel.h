@@ -168,7 +168,7 @@ static inline int zoya_read_config(const char *feature, char *buf, size_t size)
 
 /**
  * zoya_is_feature_enabled - Check if a ZoyaKernel feature is enabled
- * @feature: Config filename (e.g. "tenebrion", "inaho", "sandevistan")
+ * @feature: Config filename (e.g. "tenebrion", "inaho", "zoya_boot")
  *
  * Rules:
  * - If Manager is NOT installed (or was uninstalled): returns true (default enabled).
