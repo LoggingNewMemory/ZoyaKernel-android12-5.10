@@ -1,7 +1,7 @@
 menu "Kana Custom Android Drivers"
 
-config OCHINAI_INAHO
-	tristate "Ochinai Inaho — SCHED_FIFO + PM QoS tuning"
+config ZOYA_AUDIO_QOS
+	tristate "Zoya Audio QoS — SCHED_FIFO + PM QoS tuning"
 	depends on CPU_FREQ && SCHED_DEBUG
 	help
 	  Boosts audio threads to SCHED_FIFO priority, locks CPU latency
@@ -43,8 +43,8 @@ config KANA_TOUCH_BOOST
 	  Boosts CPU frequencies to maximum via PM QoS frequency constraints
 	  on touch input events across any governor. Reverts after boost window.
 
-config YAMADA_TENEBRION
-	tristate "Tenebrion — CPU freq drop on screen off"
+config ZOYA_SLEEP
+	tristate "Zoya Sleep — CPU freq drop on screen off"
 	depends on CPU_FREQ && SUSPEND
 	help
 	  Drops all CPU frequencies to minimum on system suspend,

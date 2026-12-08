@@ -133,7 +133,7 @@ BEGIN { in_block = 0; stmt_seen = 0; err_count = 0 }
     
     # Check if the line is a variable declaration
     is_decl = 0
-    # Kobo tambahin loff_t biar Inaho gak kena tilang!
+    # Kobo tambahin loff_t biar Zoya Audio QoS gak kena tilang!
     if (line ~ /^(static|const|extern|volatile|register|unsigned|signed|inline|int|char|void|long|short|float|double|struct|union|enum|bool)[ \t*]/) {
         is_decl = 1
     } else if (line ~ /^([a-zA-Z0-9_]+_t|u8|u16|u32|u64|s8|s16|s32|s64|mutex|loff_t)[ \t*]/) {

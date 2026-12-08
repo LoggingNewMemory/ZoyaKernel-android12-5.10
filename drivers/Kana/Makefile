@@ -2,13 +2,13 @@
 # Makefile for Kana Custom Android Drivers
 #
 
-obj-$(CONFIG_OCHINAI_INAHO) += ochinai_inaho.o
+obj-$(CONFIG_ZOYA_AUDIO_QOS) += zoya_audio_qos.o
 obj-$(CONFIG_ZOYA_SWAP_TUNER) += zoya_swappiness_tuner.o
 obj-$(CONFIG_RACO_RC_OVERRIDE) += raco_rc_override.o
 obj-$(CONFIG_ZOYA_RESETPROP) += zoya_setprop.o
 obj-$(CONFIG_ZOYA_BOOT) += zoya_boot.o
 obj-$(CONFIG_KANA_TOUCH_BOOST) += kana_touch_boost.o
-obj-$(CONFIG_YAMADA_TENEBRION) += tenebrion.o
+obj-$(CONFIG_ZOYA_SLEEP) += zoya_sleep.o
 obj-$(CONFIG_GOV_ENFORCER) += gov_enforcer.o
 obj-$(CONFIG_KANA_DEV_IDENTIFICATION) += kana_dev_identification.o
 obj-$(CONFIG_ZOYA_SAFEPROP) += zoya_safeprop.o

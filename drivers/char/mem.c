@@ -1025,11 +1025,11 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case CMD_KANA_TOUCH_BOOST_GAMING:
 		kana_touch_boost_set_mode(2);
 		return 0;
-	case CMD_INAHO_AUDIO:
-		inaho_set_enabled((bool)arg);
+	case CMD_ZOYA_AUDIO_QOS:
+		zoya_audio_qos_set_enabled((bool)arg);
 		return 0;
-	case CMD_TENEBRION:
-		tenebrion_set_enabled((bool)arg);
+	case CMD_ZOYA_SLEEP:
+		zoya_sleep_set_enabled((bool)arg);
 		return 0;
 	case CMD_ZOYA_SWAP:
 		zoya_set_swappiness((int)arg);
