@@ -22,7 +22,7 @@ config RACO_RC_OVERRIDE
 
 config ZOYA_RESETPROP
 	tristate "Zoya API resetprop tool"
-	depends on KSU || YAMADA_KSU_CORE
+	depends on KSU || KANA_KSU_CORE
 	default y
 	help
 	  Please see the required Patches for this (See Builder/ZoyaSetpropPatch.sh)
@@ -113,8 +113,7 @@ config ZOYA_AFFINITY
 	  Depends on what policyx are. When OEMs just do nonsense thing that may
 	  not suitable. This kernel will save your performance for gaming
 
-
-config YAMADA_KSU_CORE
+config KANA_KSU_CORE
 	bool "Kana Minimal KernelSU Core (Vanilla)"
 	default y
 	depends on !KSU

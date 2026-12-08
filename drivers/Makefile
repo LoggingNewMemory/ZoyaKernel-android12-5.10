@@ -192,4 +192,4 @@ obj-$(CONFIG_MOST)		+= most/
 
 # Kana Custom Drivers
 obj-y		+= Kana/
-obj-$(CONFIG_YAMADA_KSU_CORE) += KanaKSUCore/
+obj-$(CONFIG_KANA_KSU_CORE) += KanaKSUCore/

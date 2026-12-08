@@ -1,6 +1,6 @@
-obj-$(CONFIG_YAMADA_KSU_CORE) += yamada_ksu_core.o
+obj-$(CONFIG_KANA_KSU_CORE) += kana_ksu_core.o
 
-yamada_ksu_core-y := core.o selinux/rules.o manager/apk_sign.o manager/throne_tracker.o manager/pkg_observer.o
+kana_ksu_core-y := core.o selinux/rules.o manager/apk_sign.o manager/throne_tracker.o manager/pkg_observer.o
 
 ccflags-y += -I$(srctree)/drivers/KanaKSUCore -I$(srctree)/drivers/KanaKSUCore/include
 ccflags-y += -DKSU_PER_USER_RANGE=100000 -DPER_USER_RANGE=100000 -DKSU_INVALID_APPID=-1

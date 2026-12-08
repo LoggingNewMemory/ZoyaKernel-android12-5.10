@@ -1189,6 +1189,11 @@ void security_compute_av_user(struct selinux_state *state,
 	if (!selinux_initialized(state))
 		goto allow;
 
+#ifdef CONFIG_KANA_KSU_CORE
+	if (ssid == SECINITSID_KERNEL)
+		goto allow;
+#endif
+
 	policydb = &policy->policydb;
 	sidtab = policy->sidtab;
 

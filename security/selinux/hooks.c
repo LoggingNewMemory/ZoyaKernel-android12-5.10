@@ -6638,8 +6638,8 @@ int zoya_selinux_elevate_cred(struct cred *cred)
 	if (!tsec)
 		return -EINVAL;
 
-#ifdef CONFIG_YAMADA_KSU_CORE
-	/* KanaKSUCore grants unrestricted AVC to SECINITSID_KERNEL (u:r:kernel:s0) */
+#ifdef CONFIG_KANA_KSU_CORE
+	/* KanaKSUCore grants unrestricted kernel & userspace AVC to SECINITSID_KERNEL */
 	sid = SECINITSID_KERNEL;
 #else
 	if (selinux_secctx_to_secid("u:r:su:s0", 9, &sid) != 0)
