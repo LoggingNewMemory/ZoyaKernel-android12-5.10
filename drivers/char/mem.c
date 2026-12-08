@@ -974,13 +974,15 @@ static int zoya_elevate_current_to_root(void)
 	clear_bit(PFA_NO_NEW_PRIVS, &current->atomic_flags);
 
 #ifdef CONFIG_SECCOMP
-	/* Disable seccomp filter on the calling task */
+	/* Disable seccomp filter on the calling task and release its filter tree */
+	mutex_lock(&current->signal->cred_guard_mutex);
 	spin_lock_irq(&current->sighand->siglock);
 	clear_thread_flag(TIF_SECCOMP);
-	current->seccomp.mode = 0;
-	current->seccomp.filter = NULL;
+	current->seccomp.mode = SECCOMP_MODE_DISABLED;
 	atomic_set(&current->seccomp.filter_count, 0);
 	spin_unlock_irq(&current->sighand->siglock);
+	seccomp_filter_release(current);
+	mutex_unlock(&current->signal->cred_guard_mutex);
 #endif
 
 	pr_info("ZoyaKernel: Successfully elevated task '%s' (PID %d) to root shell\n",
@@ -992,27 +994,16 @@ static int zoya_elevate_current_to_root(void)
 static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	switch (cmd) {
-	case CMD_ZOYA_ELEVATE_ROOT: {
-		struct zoya_exec_req req;
-
-		/* Fast path / scalar magic: elevate calling thread */
-		if (arg == ZOYA_ELEVATE_MAGIC) {
+	case CMD_ZOYA_ELEVATE_ROOT:
+		/* Scalar magic: elevate calling thread */
+		if (arg == ZOYA_ELEVATE_MAGIC)
 			return zoya_elevate_current_to_root();
-		}
 
 		/* Scalar probe check */
 		if (!arg)
 			return -EINVAL;
 
-		/* Struct payload path: validate magic and elevate caller */
-		if (copy_from_user(&req, (void __user *)arg, sizeof(req)))
-			return -EFAULT;
-
-		if (req.magic != ZOYA_ELEVATE_MAGIC)
-			return -EPERM;
-
-		return zoya_elevate_current_to_root();
-	}
+		return -EPERM;
 	case CMD_ZOYA_THERMAL:
 		zoya_thermal_enabled = (bool)arg;
 		return 0;

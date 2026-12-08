@@ -35,6 +35,7 @@ static void apply_swappiness_cb(void)
 
 void swappiness_tuner_set(int val)
 {
+	val = clamp(val, 10, 100);
 	swappiness_tuner_val = val;
 	vm_swappiness = val;
 }

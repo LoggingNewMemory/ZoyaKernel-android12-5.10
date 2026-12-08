@@ -40,12 +40,4 @@ extern void gov_enforcer_set_enabled(bool enabled);
 #define CMD_ZOYA_ELEVATE_ROOT 0x53554901
 #define ZOYA_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */
 
-#ifndef _ZOYA_EXEC_REQ_DEFINED
-#define _ZOYA_EXEC_REQ_DEFINED
-struct zoya_exec_req {
-	__u64 magic;
-	char cmd[1024];
-};
-#endif
-
 #endif /* _IOCTL_LIBRARY_H */
