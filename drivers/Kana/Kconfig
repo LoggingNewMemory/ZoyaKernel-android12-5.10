@@ -1,14 +1,14 @@
 menu "Kana Custom Android Drivers"
 
-config ZOYA_AUDIO_QOS
-	tristate "Zoya Audio QoS — SCHED_FIFO + PM QoS tuning"
+config QOS_AUDIO_TWEAKS
+	tristate "QoS Audio Tweaks — SCHED_FIFO + PM QoS tuning"
 	depends on CPU_FREQ && SCHED_DEBUG
 	help
 	  Boosts audio threads to SCHED_FIFO priority, locks CPU latency
 	  via PM QoS.
 
-config ZOYA_SWAP_TUNER
-	tristate "Tune the swappiness value"
+config SWAPPINESS_TUNER
+	tristate "Swappiness Tuner — Tune the swappiness value"
 	help
 	  Change the value of the swappiness, by this I make it 30 check
 	  using cat /proc/sys/vm/swappiness
@@ -28,8 +28,8 @@ config ZOYA_RESETPROP
 	  Please see the required Patches for this (See Builder/ZoyaSetpropPatch.sh)
 	  And please see include/linux/zoya_setprop.h
 
-config ZOYA_BOOT
-	tristate "Zoya Boot — temporary performance governor boost"
+config INIT_BOOT_PERFORMANCE
+	tristate "Init-Boot Performance — temporary performance governor boost"
 	depends on CPU_FREQ && CPU_FREQ_GOV_PERFORMANCE && CPU_FREQ_GOV_SCHEDUTIL
 	help
 	  Sets the CPUfreq governor to 'performance' during boot for
@@ -43,8 +43,8 @@ config KANA_TOUCH_BOOST
 	  Boosts CPU frequencies to maximum via PM QoS frequency constraints
 	  on touch input events across any governor. Reverts after boost window.
 
-config ZOYA_SLEEP
-	tristate "Zoya Sleep — CPU freq drop on screen off"
+config OFF_SCREEN_POWERSAVE
+	tristate "Off Screen Powersave — CPU freq drop on screen off"
 	depends on CPU_FREQ && SUSPEND
 	help
 	  Drops all CPU frequencies to minimum on system suspend,
@@ -75,8 +75,8 @@ config ZOYA_SAFEPROP
 	  Google integrity, this only help reduce detection of banking apps 
 	  on your devices
 
-config ZOYA_CPUSET
-	tristate "Maximum CPUSet tweaks"
+config CPUSET_TWEAKS
+	tristate "CPUSet Tweaks — Maximum CPUSet tweaks"
 	depends on RACO_RC_OVERRIDE
 	help
 	  Some devices not set max CPU cores to the max, to fix this. Let's
@@ -89,8 +89,8 @@ config ZOYA_THERMAL
 	  Disables all thermal zones at boot by writing 'disabled'
 	  to each thermal zone's mode sysfs node.
 
-config ZOYA_ZRAM
-	tristate "ZRAM Tweaks and Override vendor init rc"
+config ZRAM_TWEAKS
+	tristate "ZRAM Tweaks — ZRAM Tweaks and Override vendor init rc"
 	depends on RACO_RC_OVERRIDE
 	help
 	  Some OEMs are just don't give a fk about ZRAM things and some puts

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// zoya_cpuset.c
-// Zoya — Maximum CPUSet Tweaks (Raco API)
+// cpuset_tweaks.c
+// CPUSet Tweaks — Maximum CPUSet Tweaks (Raco API)
 // Author: Kana Wesley Yamada
 
 #include <linux/module.h>
@@ -19,14 +19,14 @@
 #define ENGAGE_DELAY_MS     20000
 #define CPUSET_SCAN_MS       5000
 
-bool zoya_cpuset_enabled = true;
+bool cpuset_tweaks_enabled = true;
 
 static char all_cores_str[64];
 static char no_prime_cores_str[64];
 static char little_cores_str[64];
 static bool masks_calculated = false;
 
-static int zoya_cpuset_write_file(const char *path, const char *buf)
+static int cpuset_tweaks_write_file(const char *path, const char *buf)
 {
 	struct file *f;
 	loff_t pos = 0;
@@ -42,7 +42,7 @@ static int zoya_cpuset_write_file(const char *path, const char *buf)
 	return ret < 0 ? ret : 0;
 }
 
-static void zoya_cpuset_calculate_dynamic_masks(void)
+static void cpuset_tweaks_calculate_dynamic_masks(void)
 {
 	int cpu;
 	int cap;
@@ -81,7 +81,7 @@ static void zoya_cpuset_calculate_dynamic_masks(void)
 	snprintf(no_prime_cores_str, sizeof(no_prime_cores_str), "%*pbl\n", cpumask_pr_args(&no_prime_mask));
 	snprintf(little_cores_str, sizeof(little_cores_str), "%*pbl\n", cpumask_pr_args(&little_mask));
 
-	pr_info("iofi: Topologies -> All: %*pbl NoPrime: %*pbl Little: %*pbl\n",
+	pr_info("cpuset_tweaks: Topologies -> All: %*pbl NoPrime: %*pbl Little: %*pbl\n",
 		cpumask_pr_args(&all_mask), cpumask_pr_args(&no_prime_mask), cpumask_pr_args(&little_mask));
 	masks_calculated = true;
 }
@@ -91,72 +91,72 @@ static void zoya_cpuset_calculate_dynamic_masks(void)
 // cpuset dirs, but I don't have any other way. I added oiface, etc it's because
 // I use ColorOS Port ROM (Which probably of course won't exist on other ROMs)
 
-static void zoya_cpuset_execute_cpuset_override(void)
+static void cpuset_tweaks_execute_override(void)
 {
 	// Mandatory: /data must be checked
 	if (!zoya_data_is_ready())
 		return;
 
-	if (!zoya_cpuset_enabled)
+	if (!cpuset_tweaks_enabled)
 		return;
 
-	if (!zoya_is_feature_enabled("zoya_cpuset")) {
-		zoya_cpuset_enabled = false;
-		pr_info("iofi: disabled via Manager config\n");
+	if (!zoya_is_feature_enabled("cpuset_tweaks")) {
+		cpuset_tweaks_enabled = false;
+		pr_info("cpuset_tweaks: disabled via Manager config\n");
 		return;
 	}
 
 	if (!masks_calculated)
-		zoya_cpuset_calculate_dynamic_masks();
+		cpuset_tweaks_calculate_dynamic_masks();
 
 	/* TIER 1: MAXIMUM PERFORMANCE (Gaming, UI Rendering, Camera) */
-	zoya_cpuset_write_file("/dev/cpuset/top-app/cpus", all_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/oiface_fg/cpus", all_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/sf/cpus", all_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/audio-app/cpus", all_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/camera-daemon/cpus", all_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/top-app/cpus", all_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/oiface_fg/cpus", all_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/sf/cpus", all_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/audio-app/cpus", all_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/camera-daemon/cpus", all_cores_str);
 
 	/* TIER 2: BALANCED PERFORMANCE (Regular Apps, Saves Battery) */
-	zoya_cpuset_write_file("/dev/cpuset/foreground/cpus", no_prime_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/foreground_window/cpus", no_prime_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/display/cpus", no_prime_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/foreground/cpus", no_prime_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/foreground_window/cpus", no_prime_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/display/cpus", no_prime_cores_str);
 
 	/* TIER 3: STRICT BATTERY SAVING (Background Tasks) */
-	zoya_cpuset_write_file("/dev/cpuset/background/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/system-background/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/camera-background/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/restricted/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/oiface_bg/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/l-background/cpus", little_cores_str);
-	zoya_cpuset_write_file("/dev/cpuset/h-background/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/background/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/system-background/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/camera-background/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/restricted/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/oiface_bg/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/l-background/cpus", little_cores_str);
+	cpuset_tweaks_write_file("/dev/cpuset/h-background/cpus", little_cores_str);
 }
 
-static int __init zoya_cpuset_cpuset_init(void)
+static int __init cpuset_tweaks_init(void)
 {
-	if (!zoya_cpuset_enabled) {
-		pr_info("iofi: disabled via module param\n");
+	if (!cpuset_tweaks_enabled) {
+		pr_info("cpuset_tweaks: disabled via module param\n");
 		return 0;
 	}
 
-	if (raco_register_rc_override(zoya_cpuset_execute_cpuset_override, "zoya_cpuset.cpuset_lock") == 0)
-		pr_info("iofi: CPUSet guard hooked to Raco Global Sniper\n");
+	if (raco_register_rc_override(cpuset_tweaks_execute_override, "cpuset_tweaks.cpuset_lock") == 0)
+		pr_info("cpuset_tweaks: CPUSet guard hooked to Raco Global Sniper\n");
 	else
-		pr_warn("iofi: Raco hook failed, continuing without it\n");
+		pr_warn("cpuset_tweaks: Raco hook failed, continuing without it\n");
 
-	pr_info("iofi: standing by for /data initialization\n");
+	pr_info("cpuset_tweaks: standing by for /data initialization\n");
 	return 0;
 }
 
-static void __exit zoya_cpuset_cpuset_exit(void)
+static void __exit cpuset_tweaks_exit(void)
 {
-	raco_unregister_rc_override(zoya_cpuset_execute_cpuset_override);
+	raco_unregister_rc_override(cpuset_tweaks_execute_override);
 
-	pr_info("iofi: unloaded\n");
+	pr_info("cpuset_tweaks: unloaded\n");
 }
 
-module_init(zoya_cpuset_cpuset_init);
-module_exit(zoya_cpuset_cpuset_exit);
+module_init(cpuset_tweaks_init);
+module_exit(cpuset_tweaks_exit);
 
 MODULE_LICENSE("GPL v3");
 MODULE_AUTHOR("Kana Wesley Yamada");
-MODULE_DESCRIPTION("Zoya — Maximum CPUSet Tweaks");
+MODULE_DESCRIPTION("CPUSet Tweaks — Maximum CPUSet Tweaks");

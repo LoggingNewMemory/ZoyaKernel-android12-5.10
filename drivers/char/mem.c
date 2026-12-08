@@ -1025,23 +1025,23 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case CMD_KANA_TOUCH_BOOST_GAMING:
 		kana_touch_boost_set_mode(2);
 		return 0;
-	case CMD_ZOYA_AUDIO_QOS:
-		zoya_audio_qos_set_enabled((bool)arg);
+	case CMD_QOS_AUDIO_TWEAKS:
+		qos_audio_tweaks_set_enabled((bool)arg);
 		return 0;
-	case CMD_ZOYA_SLEEP:
-		zoya_sleep_set_enabled((bool)arg);
+	case CMD_OFF_SCREEN_POWERSAVE:
+		off_screen_powersave_set_enabled((bool)arg);
 		return 0;
-	case CMD_ZOYA_SWAP:
-		zoya_set_swappiness((int)arg);
+	case CMD_SWAPPINESS_TUNER:
+		swappiness_tuner_set((int)arg);
 		return 0;
-	case CMD_ZOYA_CPUSET:
-		zoya_cpuset_enabled = (bool)arg;
+	case CMD_CPUSET_TWEAKS:
+		cpuset_tweaks_enabled = (bool)arg;
 		return 0;
-	case CMD_ZOYA_BOOT:
-		zoya_boot_enabled = (bool)arg;
+	case CMD_INIT_BOOT_PERFORMANCE:
+		init_boot_performance_enabled = (bool)arg;
 		return 0;
-	case CMD_ZOYA_ZRAM:
-		zoya_zram_set_enabled((bool)arg);
+	case CMD_ZRAM_TWEAKS:
+		zram_tweaks_set_enabled((bool)arg);
 		return 0;
 	case CMD_GOV_ENFORCER:
 		gov_enforcer_set_enabled((bool)arg);

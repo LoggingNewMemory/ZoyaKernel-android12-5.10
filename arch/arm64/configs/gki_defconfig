@@ -746,39 +746,26 @@ CONFIG_ZRAM_DEF_COMP_LZ4=y
 CONFIG_ZSWAP=n
 
 ###########################
-# Kana Special
+# Custom Drivers
 ###########################
-CONFIG_ZOYA_BOOT=y
+CONFIG_INIT_BOOT_PERFORMANCE=y
 CONFIG_KANA_TOUCH_BOOST=y
-CONFIG_ZOYA_SLEEP=y
-CONFIG_ZOYA_AUDIO_QOS=y
-CONFIG_ZOYA_SWAP_TUNER=y
+CONFIG_OFF_SCREEN_POWERSAVE=y
+CONFIG_QOS_AUDIO_TWEAKS=y
+CONFIG_SWAPPINESS_TUNER=y
 CONFIG_GOV_ENFORCER=y
 CONFIG_KANA_DEV_IDENTIFICATION=y
-
-###########################
-# Kana Debug Tool 
-###########################
 CONFIG_KANAGAWA_PERMISSIVE=n
-
-###########################
-# Hololive Indonesia Series
-###########################
-
-# Gen 1
 CONFIG_ZOYA_SAFEPROP=y
-CONFIG_ZOYA_ZRAM=y
-CONFIG_ZOYA_CPUSET=y
-
-# Gen 2
+CONFIG_ZRAM_TWEAKS=y
+CONFIG_CPUSET_TWEAKS=y
 CONFIG_ZOYA_THERMAL=y
-# NOTICE! THIS ZOYA IS AN API!
-CONFIG_ZOYA_RESETPROP=y
 CONFIG_ZOYA_AFFINITY=y
 
 ###########################
 # APIs
 ###########################
+CONFIG_ZOYA_RESETPROP=y
 CONFIG_RACO_RC_OVERRIDE=y
 
 ###########################

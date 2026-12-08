@@ -1,6 +1,6 @@
-// zoya_sleep.c
+// off_screen_powersave.c
 // SPDX-License-Identifier: GPL-3.0-only
-// Zoya Sleep — Screen state based CPU frequency throttler
+// Off Screen Powersave — Screen state based CPU frequency throttler
 // Author: Kana Wesley Yamada
 
 #include <linux/module.h>
@@ -21,20 +21,18 @@
 #define POLL_INTERVAL_ON_MS  3000 // Slow poll when screen is ON
 #define POLL_INTERVAL_OFF_MS 100  // Hair-trigger poll when screen is OFF
 
-bool zoya_sleep_enabled = true;
+bool off_screen_powersave_enabled = true;
 static bool is_screen_off = false;
-static DEFINE_MUTEX(zoya_sleep_lock);
+static DEFINE_MUTEX(off_screen_powersave_lock);
 
 /* QoS requests per policy CPU */
-static struct freq_qos_request zoya_sleep_min_req[NR_CPUS];
-static struct freq_qos_request zoya_sleep_max_req[NR_CPUS];
+static struct freq_qos_request off_screen_powersave_min_req[NR_CPUS];
+static struct freq_qos_request off_screen_powersave_max_req[NR_CPUS];
 static bool qos_initialized[NR_CPUS];
-
-
 
 // QoS init — add requests for all online policy CPUs
 
-static void zoya_sleep_qos_init(void)
+static void off_screen_powersave_qos_init(void)
 {
     unsigned int cpu;
     struct cpufreq_policy *policy;
@@ -46,18 +44,18 @@ static void zoya_sleep_qos_init(void)
 
         if (policy->cpu == cpu && !qos_initialized[cpu]) {
             freq_qos_add_request(&policy->constraints,
-                                 &zoya_sleep_min_req[cpu],
+                                 &off_screen_powersave_min_req[cpu],
                                  FREQ_QOS_MIN,
                                  policy->cpuinfo.min_freq);
 
             freq_qos_add_request(&policy->constraints,
-                                 &zoya_sleep_max_req[cpu],
+                                 &off_screen_powersave_max_req[cpu],
                                  FREQ_QOS_MAX,
                                  policy->cpuinfo.max_freq);
 
             qos_initialized[cpu] = true;
 
-            pr_info("zoya_sleep: QoS initialized for policy%u "
+            pr_info("off_screen_powersave: QoS initialized for policy%u "
                     "(min=%u max=%u KHz)\n",
                     cpu,
                     policy->cpuinfo.min_freq,
@@ -70,7 +68,7 @@ static void zoya_sleep_qos_init(void)
 
 // CPUFreq — drop to min via QoS
 
-static void zoya_sleep_set_min_freq(void)
+static void off_screen_powersave_set_min_freq(void)
 {
     unsigned int cpu;
     struct cpufreq_policy *policy;
@@ -82,11 +80,11 @@ static void zoya_sleep_set_min_freq(void)
 
         if (policy->cpu == cpu && qos_initialized[cpu]) {
             // Order matters: bring min_req DOWN first so the QoS
-// arbiter never sees min > max during the transition,
-// then clamp max_req down to min_freq.
-            freq_qos_update_request(&zoya_sleep_min_req[cpu],
+            // arbiter never sees min > max during the transition,
+            // then clamp max_req down to min_freq.
+            freq_qos_update_request(&off_screen_powersave_min_req[cpu],
                                     policy->cpuinfo.min_freq);
-            freq_qos_update_request(&zoya_sleep_max_req[cpu],
+            freq_qos_update_request(&off_screen_powersave_max_req[cpu],
                                     policy->cpuinfo.min_freq);
         }
         cpufreq_cpu_put(policy);
@@ -95,7 +93,7 @@ static void zoya_sleep_set_min_freq(void)
 
 // CPUFreq — restore via QoS
 
-static void zoya_sleep_restore_freq(void)
+static void off_screen_powersave_restore_freq(void)
 {
     unsigned int cpu;
     struct cpufreq_policy *policy;
@@ -107,11 +105,11 @@ static void zoya_sleep_restore_freq(void)
 
         if (policy->cpu == cpu && qos_initialized[cpu]) {
             // Order matters: raise the max_req ceiling first, then
-// restore min_req floor.  Reversing this would momentarily
-// set min > max on the QoS arbiter.
-            freq_qos_update_request(&zoya_sleep_max_req[cpu],
+            // restore min_req floor.  Reversing this would momentarily
+            // set min > max on the QoS arbiter.
+            freq_qos_update_request(&off_screen_powersave_max_req[cpu],
                                     policy->cpuinfo.max_freq);
-            freq_qos_update_request(&zoya_sleep_min_req[cpu],
+            freq_qos_update_request(&off_screen_powersave_min_req[cpu],
                                     policy->cpuinfo.min_freq);
         }
         cpufreq_cpu_put(policy);
@@ -120,14 +118,14 @@ static void zoya_sleep_restore_freq(void)
 
 // QoS cleanup
 
-static void zoya_sleep_qos_cleanup(void)
+static void off_screen_powersave_qos_cleanup(void)
 {
     unsigned int cpu;
 
     for_each_possible_cpu(cpu) {
         if (qos_initialized[cpu]) {
-            freq_qos_remove_request(&zoya_sleep_min_req[cpu]);
-            freq_qos_remove_request(&zoya_sleep_max_req[cpu]);
+            freq_qos_remove_request(&off_screen_powersave_min_req[cpu]);
+            freq_qos_remove_request(&off_screen_powersave_max_req[cpu]);
             qos_initialized[cpu] = false;
         }
     }
@@ -135,44 +133,44 @@ static void zoya_sleep_qos_cleanup(void)
 
 // Screen-off / screen-on actions
 
-static void zoya_sleep_on_screen_off(void)
+static void off_screen_powersave_on_screen_off(void)
 {
-    if (!zoya_sleep_enabled) return;
+    if (!off_screen_powersave_enabled) return;
 
-    zoya_sleep_set_min_freq();
+    off_screen_powersave_set_min_freq();
     is_screen_off = true;
 }
 
-static void zoya_sleep_on_screen_on(void)
+static void off_screen_powersave_on_screen_on(void)
 {
-    zoya_sleep_restore_freq();
+    off_screen_powersave_restore_freq();
     is_screen_off = false;
 }
 
-void zoya_sleep_set_enabled(bool enabled)
+void off_screen_powersave_set_enabled(bool enabled)
 {
-    mutex_lock(&zoya_sleep_lock);
-    zoya_sleep_enabled = enabled;
+    mutex_lock(&off_screen_powersave_lock);
+    off_screen_powersave_enabled = enabled;
     if (!enabled && is_screen_off) {
-        zoya_sleep_on_screen_on();
+        off_screen_powersave_on_screen_on();
     }
-    mutex_unlock(&zoya_sleep_lock);
+    mutex_unlock(&off_screen_powersave_lock);
 }
-EXPORT_SYMBOL(zoya_sleep_set_enabled);
+EXPORT_SYMBOL(off_screen_powersave_set_enabled);
 
 // Screen State Polling
 
-static struct delayed_work zoya_sleep_poll_work;
+static struct delayed_work off_screen_powersave_poll_work;
 
 static const char *active_backlight_path = NULL;
 
-static void zoya_sleep_poll_worker(struct work_struct *work)
+static void off_screen_powersave_poll_worker(struct work_struct *work)
 {
 	char buf[16] = {0};
 	bool currently_off = false;
 
-	if (!zoya_sleep_enabled) {
-		schedule_delayed_work(&zoya_sleep_poll_work, msecs_to_jiffies(POLL_INTERVAL_ON_MS));
+	if (!off_screen_powersave_enabled) {
+		schedule_delayed_work(&off_screen_powersave_poll_work, msecs_to_jiffies(POLL_INTERVAL_ON_MS));
 		return;
 	}
 
@@ -190,26 +188,26 @@ static void zoya_sleep_poll_worker(struct work_struct *work)
 		}
 	}
 
-	mutex_lock(&zoya_sleep_lock);
+	mutex_lock(&off_screen_powersave_lock);
 	if (currently_off && !is_screen_off) {
-		zoya_sleep_on_screen_off();
+		off_screen_powersave_on_screen_off();
 	} else if (!currently_off && is_screen_off) {
-		zoya_sleep_on_screen_on();
+		off_screen_powersave_on_screen_on();
 	}
-	mutex_unlock(&zoya_sleep_lock);
+	mutex_unlock(&off_screen_powersave_lock);
 
 	// Asymmetric Polling: If screen is off, check every 100ms for instant wake-up.
 	// If screen is on, check every 3000ms because throttling delay on sleep doesn't matter.
 	if (currently_off) {
-		schedule_delayed_work(&zoya_sleep_poll_work, msecs_to_jiffies(POLL_INTERVAL_OFF_MS));
+		schedule_delayed_work(&off_screen_powersave_poll_work, msecs_to_jiffies(POLL_INTERVAL_OFF_MS));
 	} else {
-		schedule_delayed_work(&zoya_sleep_poll_work, msecs_to_jiffies(POLL_INTERVAL_ON_MS));
+		schedule_delayed_work(&off_screen_powersave_poll_work, msecs_to_jiffies(POLL_INTERVAL_ON_MS));
 	}
 }
 
-static struct delayed_work zoya_sleep_init_work;
+static struct delayed_work off_screen_powersave_init_work;
 
-static void zoya_sleep_init_worker(struct work_struct *work)
+static void off_screen_powersave_init_worker(struct work_struct *work)
 {
 	struct file *f;
 	int i;
@@ -219,19 +217,19 @@ static void zoya_sleep_init_worker(struct work_struct *work)
 		NULL
 	};
 
-	if (!zoya_sleep_enabled) {
-		pr_info("zoya_sleep: disabled via IOCTL, skipping init\n");
+	if (!off_screen_powersave_enabled) {
+		pr_info("off_screen_powersave: disabled via IOCTL, skipping init\n");
 		return;
 	}
 
 	// Mandatory: /data must be checked
-	if (!zoya_is_feature_enabled("zoya_sleep")) {
-		zoya_sleep_set_enabled(false);
-		pr_info("zoya_sleep: disabled via Manager config\n");
+	if (!zoya_is_feature_enabled("off_screen_powersave")) {
+		off_screen_powersave_set_enabled(false);
+		pr_info("off_screen_powersave: disabled via Manager config\n");
 		return;
 	}
 
-	pr_info("zoya_sleep: late init started\n");
+	pr_info("off_screen_powersave: late init started\n");
 
 	// Hardware detection: Find which backlight path exists
 	for (i = 0; backlight_paths[i] != NULL; i++) {
@@ -244,49 +242,49 @@ static void zoya_sleep_init_worker(struct work_struct *work)
 	}
 
 	if (!active_backlight_path) {
-		pr_err("zoya_sleep: No valid BACKLIGHT path found! Aborting module execution.\n");
+		pr_err("off_screen_powersave: No valid BACKLIGHT path found! Aborting module execution.\n");
 		return;
 	}
 
-	zoya_sleep_qos_init();
+	off_screen_powersave_qos_init();
 	
-	INIT_DELAYED_WORK(&zoya_sleep_poll_work, zoya_sleep_poll_worker);
-	schedule_delayed_work(&zoya_sleep_poll_work, msecs_to_jiffies(1000));
-	pr_info("zoya_sleep: VFS polling registered. Screen state hooks active.\n");
+	INIT_DELAYED_WORK(&off_screen_powersave_poll_work, off_screen_powersave_poll_worker);
+	schedule_delayed_work(&off_screen_powersave_poll_work, msecs_to_jiffies(1000));
+	pr_info("off_screen_powersave: VFS polling registered. Screen state hooks active.\n");
 }
 
 // Init / Exit
 
-static int __init zoya_sleep_init(void)
+static int __init off_screen_powersave_init(void)
 {
     memset(qos_initialized, 0, sizeof(qos_initialized));
 
-    INIT_DELAYED_WORK(&zoya_sleep_init_work, zoya_sleep_init_worker);
-    schedule_delayed_work(&zoya_sleep_init_work, msecs_to_jiffies(40000));
+    INIT_DELAYED_WORK(&off_screen_powersave_init_work, off_screen_powersave_init_worker);
+    schedule_delayed_work(&off_screen_powersave_init_work, msecs_to_jiffies(40000));
 
-    pr_info("zoya_sleep: standing by for /data initialization\n");
+    pr_info("off_screen_powersave: standing by for /data initialization\n");
     return 0;
 }
 
-static void __exit zoya_sleep_exit(void)
+static void __exit off_screen_powersave_exit(void)
 {
-    cancel_delayed_work_sync(&zoya_sleep_init_work);
-    cancel_delayed_work_sync(&zoya_sleep_poll_work);
+    cancel_delayed_work_sync(&off_screen_powersave_init_work);
+    cancel_delayed_work_sync(&off_screen_powersave_poll_work);
 
     if (is_screen_off) {
-        mutex_lock(&zoya_sleep_lock);
-        zoya_sleep_on_screen_on();
-        mutex_unlock(&zoya_sleep_lock);
+        mutex_lock(&off_screen_powersave_lock);
+        off_screen_powersave_on_screen_on();
+        mutex_unlock(&off_screen_powersave_lock);
     }
 
-    zoya_sleep_qos_cleanup();
+    off_screen_powersave_qos_cleanup();
 
-    pr_info("zoya_sleep: unloaded\n");
+    pr_info("off_screen_powersave: unloaded\n");
 }
 
-module_init(zoya_sleep_init);
-module_exit(zoya_sleep_exit);
+module_init(off_screen_powersave_init);
+module_exit(off_screen_powersave_exit);
 
 MODULE_LICENSE("GPL v3");
 MODULE_AUTHOR("Kana Wesley Yamada");
-MODULE_DESCRIPTION("Zoya Sleep: Screen state based CPU frequency throttler");
+MODULE_DESCRIPTION("Off Screen Powersave: Screen state based CPU frequency throttler");
