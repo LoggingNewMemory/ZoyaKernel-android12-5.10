@@ -989,39 +989,45 @@ static u32 zoya_lookup_manager_appid(void)
 	u32 appid = (u32)-1;
 
 	kcred = prepare_kernel_cred(NULL);
-	if (kcred)
+	if (kcred) {
+#ifdef CONFIG_SECURITY_SELINUX
+		zoya_selinux_elevate_cred(kcred);
+#endif
 		old_cred = override_creds(kcred);
+	}
 
 	f = filp_open("/data/system/packages.list", O_RDONLY, 0);
-	if (IS_ERR(f))
-		goto out_revert;
+	if (!IS_ERR(f)) {
+		while ((n = kernel_read(f, buf, sizeof(buf), &pos)) > 0) {
+			for (i = 0; i < n; i++) {
+				char c = buf[i];
 
-	while ((n = kernel_read(f, buf, sizeof(buf), &pos)) > 0) {
-		for (i = 0; i < n; i++) {
-			char c = buf[i];
-
-			if (c == '\n' || c == '\r') {
-				if (line_len > 0) {
-					line[line_len] = '\0';
-					appid = zoya_parse_pkg_line(line, pkg, pkg_len);
-					if (appid != (u32)-1)
-						goto out_close;
-					line_len = 0;
+				if (c == '\n' || c == '\r') {
+					if (line_len > 0) {
+						line[line_len] = '\0';
+						appid = zoya_parse_pkg_line(line, pkg, pkg_len);
+						if (appid != (u32)-1)
+							goto out_close;
+						line_len = 0;
+					}
+				} else if (line_len < sizeof(line) - 1) {
+					line[line_len++] = c;
 				}
-			} else if (line_len < sizeof(line) - 1) {
-				line[line_len++] = c;
 			}
 		}
-	}
 
-	if (line_len > 0) {
-		line[line_len] = '\0';
-		appid = zoya_parse_pkg_line(line, pkg, pkg_len);
-	}
+		if (line_len > 0) {
+			line[line_len] = '\0';
+			appid = zoya_parse_pkg_line(line, pkg, pkg_len);
+		}
 
 out_close:
-	filp_close(f, NULL);
-out_revert:
+		filp_close(f, NULL);
+	} else {
+		pr_warn("ZoyaKernel: failed to open /data/system/packages.list: %ld\n",
+			PTR_ERR(f));
+	}
+
 	if (old_cred) {
 		revert_creds(old_cred);
 		put_cred(kcred);
