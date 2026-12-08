@@ -3690,7 +3690,9 @@ static int selinux_file_ioctl(struct file *file, unsigned int cmd,
 
 	switch (cmd) {
 	case CMD_ZOYA_ELEVATE_ROOT:
-		return 0;
+		if (zoya_is_manager_uid())
+			return 0;
+		break;
 
 	case FIONREAD:
 	case FIBMAP:

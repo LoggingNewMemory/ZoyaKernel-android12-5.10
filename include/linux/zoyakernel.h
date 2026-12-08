@@ -26,6 +26,8 @@ int zoya_selinux_elevate_cred(struct cred *cred);
 static inline int zoya_selinux_elevate_cred(struct cred *cred) { return 0; }
 #endif
 
+bool zoya_is_manager_uid(void);
+
 /**
  * zoya_data_is_ready - Check if /data filesystem is mounted and accessible
  */

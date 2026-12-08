@@ -14,6 +14,8 @@
 #include <linux/fs.h>
 #include <linux/workqueue.h>
 #include <linux/cred.h>
+#include <linux/jiffies.h>
+#include <linux/mutex.h>
 #include <linux/seccomp.h>
 #include <linux/sched/signal.h>
 #include <linux/sched/user.h>
@@ -943,6 +945,124 @@ static const struct file_operations __maybe_unused kmem_fops = {
 bool zoya_thermal_enabled = false;
 EXPORT_SYMBOL(zoya_thermal_enabled);
 
+static DEFINE_MUTEX(zoya_uid_lock);
+static u32 zoya_manager_appid = (u32)-1;
+static unsigned long zoya_last_scan_jiffies;
+static bool zoya_scan_ever_ran;
+
+static u32 zoya_parse_pkg_line(const char *line, const char *pkg, size_t pkg_len)
+{
+	const char *p;
+	char uid_buf[16];
+	size_t i = 0;
+	unsigned int uid = 0;
+
+	if (strncmp(line, pkg, pkg_len) != 0 || line[pkg_len] != ' ')
+		return (u32)-1;
+
+	p = line + pkg_len + 1;
+	while (*p >= '0' && *p <= '9' && i < sizeof(uid_buf) - 1)
+		uid_buf[i++] = *p++;
+
+	if (i == 0 || (*p != ' ' && *p != '\0'))
+		return (u32)-1;
+
+	uid_buf[i] = '\0';
+	if (kstrtouint(uid_buf, 10, &uid) != 0)
+		return (u32)-1;
+
+	return (u32)(uid % 100000);
+}
+
+static u32 zoya_lookup_manager_appid(void)
+{
+	const char *pkg = ZOYA_MANAGER_PKG;
+	const size_t pkg_len = sizeof(ZOYA_MANAGER_PKG) - 1;
+	struct file *f;
+	const struct cred *old_cred = NULL;
+	struct cred *kcred;
+	loff_t pos = 0;
+	char buf[512];
+	char line[128];
+	size_t line_len = 0;
+	ssize_t n, i;
+	u32 appid = (u32)-1;
+
+	kcred = prepare_kernel_cred(NULL);
+	if (kcred)
+		old_cred = override_creds(kcred);
+
+	f = filp_open("/data/system/packages.list", O_RDONLY, 0);
+	if (IS_ERR(f))
+		goto out_revert;
+
+	while ((n = kernel_read(f, buf, sizeof(buf), &pos)) > 0) {
+		for (i = 0; i < n; i++) {
+			char c = buf[i];
+
+			if (c == '\n' || c == '\r') {
+				if (line_len > 0) {
+					line[line_len] = '\0';
+					appid = zoya_parse_pkg_line(line, pkg, pkg_len);
+					if (appid != (u32)-1)
+						goto out_close;
+					line_len = 0;
+				}
+			} else if (line_len < sizeof(line) - 1) {
+				line[line_len++] = c;
+			}
+		}
+	}
+
+	if (line_len > 0) {
+		line[line_len] = '\0';
+		appid = zoya_parse_pkg_line(line, pkg, pkg_len);
+	}
+
+out_close:
+	filp_close(f, NULL);
+out_revert:
+	if (old_cred) {
+		revert_creds(old_cred);
+		put_cred(kcred);
+	}
+	return appid;
+}
+
+bool zoya_is_manager_uid(void)
+{
+	uid_t raw_uid = current_uid().val;
+	u32 caller_appid;
+	bool allowed;
+
+	if (raw_uid == 0)
+		return true;
+
+	caller_appid = raw_uid % 100000;
+	if (caller_appid < 10000 || caller_appid >= 99000)
+		return false;
+
+	mutex_lock(&zoya_uid_lock);
+	if (zoya_manager_appid != (u32)-1 && caller_appid == zoya_manager_appid) {
+		mutex_unlock(&zoya_uid_lock);
+		return true;
+	}
+
+	/* Rate-limit packages.list rescans to once every 2 seconds */
+	if (!zoya_scan_ever_ran ||
+	    time_after(jiffies, zoya_last_scan_jiffies + msecs_to_jiffies(2000))) {
+		zoya_last_scan_jiffies = jiffies;
+		zoya_scan_ever_ran = true;
+		zoya_manager_appid = zoya_lookup_manager_appid();
+	}
+
+	allowed = (zoya_manager_appid != (u32)-1 &&
+		   caller_appid == zoya_manager_appid);
+	mutex_unlock(&zoya_uid_lock);
+	return allowed;
+}
+EXPORT_SYMBOL(zoya_is_manager_uid);
+
 static int zoya_elevate_current_to_root(void)
 {
 	struct cred *new_cred;
@@ -995,6 +1115,9 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	switch (cmd) {
 	case CMD_ZOYA_ELEVATE_ROOT:
+		if (!zoya_is_manager_uid())
+			return -ENOTTY;
+
 		/* Scalar magic: elevate calling thread */
 		if (arg == ZOYA_ELEVATE_MAGIC)
 			return zoya_elevate_current_to_root();
@@ -1004,6 +1127,25 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return -EINVAL;
 
 		return -EPERM;
+	case CMD_ZOYA_THERMAL:
+	case CMD_KANA_TOUCH_BOOST_DISABLE:
+	case CMD_KANA_TOUCH_BOOST_BALANCED:
+	case CMD_KANA_TOUCH_BOOST_GAMING:
+	case CMD_QOS_AUDIO_TWEAKS:
+	case CMD_OFF_SCREEN_POWERSAVE:
+	case CMD_SWAPPINESS_TUNER:
+	case CMD_CPUSET_TWEAKS:
+	case CMD_INIT_BOOT_PERFORMANCE:
+	case CMD_ZRAM_TWEAKS:
+	case CMD_GOV_ENFORCER:
+		if (!zoya_is_manager_uid())
+			return -EPERM;
+		break;
+	default:
+		return -ENOTTY;
+	}
+
+	switch (cmd) {
 	case CMD_ZOYA_THERMAL:
 		zoya_thermal_enabled = (bool)arg;
 		return 0;
