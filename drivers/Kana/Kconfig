@@ -22,11 +22,11 @@ config RACO_RC_OVERRIDE
 
 config ZOYA_RESETPROP
 	tristate "Zoya API resetprop tool"
-	depends on KSU || KANA_KSU_CORE
+	depends on KANA_KSU_CORE
 	default y
 	help
-	  Please see the required Patches for this (See Builder/ZoyaSetpropPatch.sh)
-	  And please see include/linux/zoya_setprop.h
+	  Provides the Zoya property injection API (include/linux/zoya_setprop.h)
+	  via KanaKSUCore's init.rc hook.
 
 config INIT_BOOT_PERFORMANCE
 	tristate "Init-Boot Performance — temporary performance governor boost"
@@ -116,7 +116,6 @@ config ZOYA_AFFINITY
 config KANA_KSU_CORE
 	bool "Kana Minimal KernelSU Core (Vanilla)"
 	default y
-	depends on !KSU
 	help
 	  This provides minimal native KernelSU-like features (like SELinux rule
 	  injection and init.rc property appending) for the Vanilla variant where
