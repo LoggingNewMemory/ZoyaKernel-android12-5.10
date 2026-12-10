@@ -767,6 +767,7 @@ CONFIG_ZOYA_AFFINITY=y
 ###########################
 CONFIG_ZOYA_RESETPROP=y
 CONFIG_RACO_RC_OVERRIDE=y
+CONFIG_MIDFREQ_CPU=y
 
 ###########################
 # Spoof Uname

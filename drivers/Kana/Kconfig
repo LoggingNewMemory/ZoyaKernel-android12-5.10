@@ -50,6 +50,15 @@ config OFF_SCREEN_POWERSAVE
 	  Drops all CPU frequencies to minimum on system suspend,
 	  restores full range on resume.
 
+config MIDFREQ_CPU
+	bool "MidFreq CPU — PM QoS middle-frequency API"
+	depends on CPU_FREQ
+	default y
+	help
+	  Provides reusable PM QoS helper APIs (include/linux/midfreq_cpu.h)
+	  built on FREQ_QOS_MIN / FREQ_QOS_MAX to compute and apply middle-OPP
+	  CPU frequency constraints per policy.
+
 config GOV_ENFORCER
 	tristate "Governor Enforcer — enforce user predefined CPU governor"
 	depends on CPU_FREQ && RACO_RC_OVERRIDE
