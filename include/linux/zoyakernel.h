@@ -210,7 +210,7 @@ static inline int zoya_read_int_config(const char *feature, int default_val, int
 }
 
 /**
- * zoya_get_touch_boost_mode - Get Kana Touch Boost mode (0=off, 1=balanced, 2=gaming)
+ * zoya_get_touch_boost_mode - Get Kana Touch Boost mode (0=off, 1=balanced)
  */
 static inline int zoya_get_touch_boost_mode(void)
 {
@@ -222,8 +222,6 @@ static inline int zoya_get_touch_boost_mode(void)
 	if (zoya_read_config("touch_boost", cfg, sizeof(cfg)) > 0) {
 		if (cfg[0] == '0')
 			return 0; /* Disabled */
-		if (cfg[0] == '2')
-			return 2; /* Gaming */
 	}
 
 	return 1; /* Balanced */

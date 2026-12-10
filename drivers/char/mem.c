@@ -1136,7 +1136,6 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case CMD_ZOYA_THERMAL:
 	case CMD_KANA_TOUCH_BOOST_DISABLE:
 	case CMD_KANA_TOUCH_BOOST_BALANCED:
-	case CMD_KANA_TOUCH_BOOST_GAMING:
 	case CMD_QOS_AUDIO_TWEAKS:
 	case CMD_OFF_SCREEN_POWERSAVE:
 	case CMD_SWAPPINESS_TUNER:
@@ -1160,9 +1159,6 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return 0;
 	case CMD_KANA_TOUCH_BOOST_BALANCED:
 		kana_touch_boost_set_mode(1);
-		return 0;
-	case CMD_KANA_TOUCH_BOOST_GAMING:
-		kana_touch_boost_set_mode(2);
 		return 0;
 	case CMD_QOS_AUDIO_TWEAKS:
 		qos_audio_tweaks_set_enabled((bool)arg);

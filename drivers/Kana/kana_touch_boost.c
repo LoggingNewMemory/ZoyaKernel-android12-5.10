@@ -15,7 +15,6 @@
 extern void (*kana_boost_hook)(void);
 
 #define BOOST_DURATION_BALANCED_MS 100
-#define BOOST_DURATION_GAMING_MS   300
 
 bool kana_touch_boost_enabled = true;
 int kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
@@ -121,11 +120,6 @@ void kana_touch_boost_set_mode(int mode)
 		WRITE_ONCE(kana_boost_hook, NULL);
 		kana_touch_boost_off();
 		pr_info("kana_touch_boost: disabled\n");
-	} else if (mode == 2) {
-		kana_touch_boost_enabled = true;
-		kana_touch_boost_duration = BOOST_DURATION_GAMING_MS;
-		WRITE_ONCE(kana_boost_hook, kana_touch_boost_trigger);
-		pr_info("kana_touch_boost: gaming mode (300ms)\n");
 	} else {
 		kana_touch_boost_enabled = true;
 		kana_touch_boost_duration = BOOST_DURATION_BALANCED_MS;
