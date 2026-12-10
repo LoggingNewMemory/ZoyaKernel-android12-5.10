@@ -19459,6 +19459,17 @@ T:	git git://git.kernel.org/pub/scm/linux/kernel/git/dlemoal/zonefs.git
 F:	Documentation/filesystems/zonefs.rst
 F:	fs/zonefs/
 
+ZOYAKERNEL ANDROID12 5.10 GKI
+M:	Kana Wesley Yamada <albert.wesley.dion@gmail.com>
+S:	Maintained
+W:	https://github.com/LoggingNewMemory/ZoyaKernel-Release
+T:	git https://github.com/LoggingNewMemory/ZoyaKernel-android12-5.10.git
+F:	drivers/Kana/
+F:	drivers/KanaKSUCore/
+F:	include/linux/raco_override.h
+F:	include/linux/zoya_setprop.h
+F:	include/linux/zoyakernel.h
+
 ZR36067 VIDEO FOR LINUX DRIVER
 M:	Corentin Labbe <clabbe@baylibre.com>
 L:	mjpeg-users@lists.sourceforge.net
