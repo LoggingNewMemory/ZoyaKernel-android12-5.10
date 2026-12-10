@@ -59,6 +59,14 @@ config MIDFREQ_CPU
 	  built on FREQ_QOS_MIN / FREQ_QOS_MAX to compute and apply middle-OPP
 	  CPU frequency constraints per policy.
 
+config ZOYA_PERF_PROFILE
+	tristate "Zoya Performance Profile — PM QoS PowerSave/Balanced/Performance"
+	depends on CPU_FREQ && MIDFREQ_CPU
+	default y
+	help
+	  Applies PowerSave (min..mid), Balanced (min..max), or Performance
+	  (mid..max) CPU frequency ranges via PM QoS using MidFreq CPU API.
+
 config GOV_ENFORCER
 	tristate "Governor Enforcer — enforce user predefined CPU governor"
 	depends on CPU_FREQ && RACO_RC_OVERRIDE
