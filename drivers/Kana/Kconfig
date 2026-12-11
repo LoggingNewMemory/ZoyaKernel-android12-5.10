@@ -68,13 +68,12 @@ config ZOYA_PERF_PROFILE
 	  (mid..max) CPU frequency ranges via PM QoS using MidFreq CPU API.
 
 config ZOYA_CHARGE_STOP
-	bool "Zoya Universal Charge Stop / Bypass Charging"
+	bool "Zoya Universal Charge Stop"
 	depends on POWER_SUPPLY
 	default y
 	help
-	  Universal GKI charging stop / bypass charging via power_supply_class
-	  clamping (CONSTANT_CHARGE_CURRENT* -> INPUT_CURRENT_LIMIT fallback).
-	  Defaults to disabled on boot.
+	  Universal GKI charging cutoff via POWER_SUPPLY_PROP_ONLINE clamping
+	  across non-battery power_supply devices. Defaults to disabled on boot.
 
 config GOV_ENFORCER
 	tristate "Governor Enforcer — enforce user predefined CPU governor"
