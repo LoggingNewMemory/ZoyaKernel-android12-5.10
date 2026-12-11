@@ -110,16 +110,21 @@ static void try_zero_psy_prop(struct power_supply *psy,
 	if (power_supply_property_is_writeable(psy, psp) <= 0)
 		return;
 
-	if (power_supply_get_property(psy, psp, &cur) == 0 && cur.intval > 0)
-		save_orig_prop(psy->desc->name, psp, cur.intval);
+	/* Skip supplies that are inactive, already 0, or return negative error codes (e.g. -EOPNOTSUPP) */
+	if (power_supply_get_property(psy, psp, &cur) != 0 || cur.intval <= 0)
+		return;
+
+	save_orig_prop(psy->desc->name, psp, cur.intval);
 
 	if (power_supply_set_property(psy, psp, &zero) != 0)
 		return;
 
 	/* Verify the vendor driver actually accepted 0 (not clamped to a hardware floor) */
-	if (power_supply_get_property(psy, psp, &after) == 0 && after.intval > 0)
+	if (power_supply_get_property(psy, psp, &after) != 0 || after.intval != 0)
 		return;
 
+	pr_info("zoya_charge_stop: stage %d zeroed %s prop %d (was %d)\n",
+		ctx->stage + 1, psy->desc->name, psp, cur.intval);
 	ctx->applied++;
 }
 
