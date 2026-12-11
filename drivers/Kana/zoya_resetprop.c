@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/fs.h>
+#include <linux/list.h>
 #include <linux/mm.h>
 #include <linux/mutex.h>
 #include <linux/slab.h>
@@ -26,7 +27,6 @@ extern void ksu_zoya_add_prop(const char *prop, const char *val);
 
 #define ZOYA_MAX_PROPS           64
 #define ZOYA_PROP_NAME_MAX       128
-#define ZOYA_MAX_PROP_FILES      256
 
 struct zoya_prop_area_hdr {
 	u32 bytes_used;
@@ -220,7 +220,7 @@ static bool patch_prop_in_file(struct file *filp, const u8 *buf, size_t buf_len,
 	return true;
 }
 
-static bool scan_and_patch_area(const char *filename)
+static int scan_and_patch_area(const char *filename)
 {
 	char path[256];
 	struct file *filp;
@@ -229,13 +229,13 @@ static bool scan_and_patch_area(const char *filename)
 	size_t read_len;
 	u8 *buf;
 	ssize_t n;
-	bool patched = false;
+	int patched = 0;
 	int i;
 
 	snprintf(path, sizeof(path), "/dev/__properties__/%s", filename);
 	filp = filp_open(path, O_RDWR, 0);
 	if (IS_ERR(filp))
-		return false;
+		return 0;
 
 	if (kernel_read(filp, &hdr, sizeof(hdr), &pos) != sizeof(hdr))
 		goto out_close;
@@ -257,7 +257,7 @@ static bool scan_and_patch_area(const char *filename)
 		for (i = 0; i < zoya_prop_count; i++) {
 			if (patch_prop_in_file(filp, buf, read_len, filename,
 					       zoya_props[i].name, zoya_props[i].val))
-				patched = true;
+				patched++;
 		}
 		mutex_unlock(&zoya_prop_lock);
 	}
@@ -288,9 +288,14 @@ static void bump_global_properties_serial(void)
 	filp_close(filp, NULL);
 }
 
+struct prop_file_node {
+	struct list_head list;
+	char name[];
+};
+
 struct prop_dir_ctx {
 	struct dir_context ctx;
-	char **names;
+	struct list_head head;
 	int count;
 };
 
@@ -298,10 +303,7 @@ static int prop_dir_filldir(struct dir_context *ctx, const char *name, int namel
 			    loff_t offset, u64 ino, unsigned int d_type)
 {
 	struct prop_dir_ctx *pctx = container_of(ctx, struct prop_dir_ctx, ctx);
-	char *copy;
-
-	if (pctx->count >= ZOYA_MAX_PROP_FILES)
-		return 0;
+	struct prop_file_node *node;
 
 	if ((namelen == 1 && name[0] == '.') ||
 	    (namelen == 2 && name[0] == '.' && name[1] == '.'))
@@ -311,9 +313,14 @@ static int prop_dir_filldir(struct dir_context *ctx, const char *name, int namel
 	    (namelen == 17 && strncmp(name, "properties_serial", 17) == 0))
 		return 0;
 
-	copy = kstrndup(name, namelen, GFP_KERNEL);
-	if (copy)
-		pctx->names[pctx->count++] = copy;
+	node = kmalloc(sizeof(*node) + namelen + 1, GFP_KERNEL);
+	if (!node)
+		return 0;
+
+	memcpy(node->name, name, namelen);
+	node->name[namelen] = '\0';
+	list_add_tail(&node->list, &pctx->head);
+	pctx->count++;
 
 	return 0;
 }
@@ -322,8 +329,8 @@ static void zoya_resetprop_apply_all(void)
 {
 	struct file *dir;
 	struct prop_dir_ctx pctx;
-	bool any_patched = false;
-	int i;
+	struct prop_file_node *node, *tmp;
+	int total_patched = 0;
 
 	mutex_lock(&zoya_prop_lock);
 	if (zoya_prop_count == 0) {
@@ -332,31 +339,32 @@ static void zoya_resetprop_apply_all(void)
 	}
 	mutex_unlock(&zoya_prop_lock);
 
-	pctx.names = kcalloc(ZOYA_MAX_PROP_FILES, sizeof(char *), GFP_KERNEL);
-	if (!pctx.names)
-		return;
+	INIT_LIST_HEAD(&pctx.head);
 	pctx.count = 0;
 	pctx.ctx.actor = prop_dir_filldir;
 	pctx.ctx.pos = 0;
 
 	dir = filp_open("/dev/__properties__", O_RDONLY | O_DIRECTORY, 0);
 	if (IS_ERR(dir)) {
-		kfree(pctx.names);
+		pr_warn("zoya_resetprop: failed to open /dev/__properties__: %ld\n",
+			PTR_ERR(dir));
 		return;
 	}
 
 	iterate_dir(dir, &pctx.ctx);
 	filp_close(dir, NULL);
 
-	for (i = 0; i < pctx.count; i++) {
-		if (scan_and_patch_area(pctx.names[i]))
-			any_patched = true;
-		kfree(pctx.names[i]);
+	list_for_each_entry_safe(node, tmp, &pctx.head, list) {
+		total_patched += scan_and_patch_area(node->name);
+		list_del(&node->list);
+		kfree(node);
 	}
-	kfree(pctx.names);
 
-	if (any_patched)
+	if (total_patched > 0)
 		bump_global_properties_serial();
+
+	pr_info("zoya_resetprop: pass %d scanned %d areas, patched %d props\n",
+		resetprop_pass, pctx.count, total_patched);
 }
 
 static void resetprop_worker(struct work_struct *work)
