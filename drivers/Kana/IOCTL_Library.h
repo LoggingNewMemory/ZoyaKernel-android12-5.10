@@ -25,6 +25,8 @@ extern void gov_enforcer_set_target(const char *gov);
 extern void gov_enforcer_set_enabled(bool enabled);
 extern int  zoya_perf_profile_mode;
 extern void zoya_perf_profile_set_mode(int mode);
+extern bool zoya_charge_stop_enabled;
+extern void zoya_charge_stop_set_enabled(bool enabled);
 
 /* Magic IOCTL Commands for /dev/null */
 #define CMD_ZOYA_THERMAL 0x392C8989
@@ -38,6 +40,7 @@ extern void zoya_perf_profile_set_mode(int mode);
 #define CMD_ZRAM_TWEAKS 0x3E8B1A4C
 #define CMD_GOV_ENFORCER 0x474F5601
 #define CMD_ZOYA_PERF_PROFILE 0x50524F46
+#define CMD_ZOYA_CHARGE_STOP  0x43484701
 
 #define CMD_ZOYA_ELEVATE_ROOT 0x53554901
 #define ZOYA_ELEVATE_MAGIC    0x4B414E4153550000ULL /* "KANASU\0\0" */

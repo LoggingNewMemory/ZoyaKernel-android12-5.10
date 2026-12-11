@@ -11,6 +11,7 @@ obj-$(CONFIG_KANA_TOUCH_BOOST) += kana_touch_boost.o
 obj-$(CONFIG_OFF_SCREEN_POWERSAVE) += off_screen_powersave.o
 obj-$(CONFIG_MIDFREQ_CPU) += midfreq_cpu.o
 obj-$(CONFIG_ZOYA_PERF_PROFILE) += zoya_perf_profile.o
+obj-$(CONFIG_ZOYA_CHARGE_STOP) += zoya_charge_stop.o
 obj-$(CONFIG_GOV_ENFORCER) += gov_enforcer.o
 obj-$(CONFIG_KANA_DEV_IDENTIFICATION) += kana_dev_identification.o
 obj-$(CONFIG_ZOYA_SAFEPROP) += zoya_safeprop.o

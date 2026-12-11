@@ -19,6 +19,9 @@
 #include <linux/err.h>
 #include <linux/of.h>
 #include <linux/power_supply.h>
+#ifdef CONFIG_ZOYA_CHARGE_STOP
+#include <linux/zoya_charge_stop.h>
+#endif
 #include <linux/property.h>
 #include <linux/thermal.h>
 #include "power_supply.h"
@@ -977,6 +980,14 @@ int power_supply_set_property(struct power_supply *psy,
 {
 	if (atomic_read(&psy->use_cnt) <= 0 || !psy->desc->set_property)
 		return -ENODEV;
+
+#ifdef CONFIG_ZOYA_CHARGE_STOP
+	if (unlikely(zoya_charge_stop_should_clamp(psp)) && val && val->intval > 0) {
+		union power_supply_propval clamped = { .intval = 0 };
+
+		return psy->desc->set_property(psy, psp, &clamped);
+	}
+#endif
 
 	return psy->desc->set_property(psy, psp, val);
 }
