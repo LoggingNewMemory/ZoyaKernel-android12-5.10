@@ -25,8 +25,8 @@ config ZOYA_RESETPROP
 	depends on KANA_KSU_CORE
 	default y
 	help
-	  Provides the Zoya property injection API (include/linux/zoya_setprop.h)
-	  via KanaKSUCore's init.rc hook.
+	  Provides the Zoya in-kernel resetprop API (include/linux/zoya_resetprop.h)
+	  with direct /dev/__properties__ patching and KanaKSUCore's init.rc hook.
 
 config INIT_BOOT_PERFORMANCE
 	tristate "Init-Boot Performance — temporary performance governor boost"
@@ -79,9 +79,9 @@ config KANA_DEV_IDENTIFICATION
 	tristate "Identification of this kernel developer IS"
 	depends on ZOYA_RESETPROP
 	help
-	  This is actually to test ZOYA_SETPROP but eh, it would be a
+	  This is actually to test ZOYA_RESETPROP but eh, it would be a
 	  good Identification that this kernel is make by me anyway. This will
-	  be also an example usage of ZOYA_SETPROP API
+	  be also an example usage of ZOYA_RESETPROP API
 
 config ZOYA_SAFEPROP
 	tristate "Spoof some props for reduced root detection"

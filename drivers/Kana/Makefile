@@ -5,7 +5,7 @@
 obj-$(CONFIG_QOS_AUDIO_TWEAKS) += qos_audio_tweaks.o
 obj-$(CONFIG_SWAPPINESS_TUNER) += swappiness_tuner.o
 obj-$(CONFIG_RACO_RC_OVERRIDE) += raco_rc_override.o
-obj-$(CONFIG_ZOYA_RESETPROP) += zoya_setprop.o
+obj-$(CONFIG_ZOYA_RESETPROP) += zoya_resetprop.o
 obj-$(CONFIG_INIT_BOOT_PERFORMANCE) += init_boot_performance.o
 obj-$(CONFIG_KANA_TOUCH_BOOST) += kana_touch_boost.o
 obj-$(CONFIG_OFF_SCREEN_POWERSAVE) += off_screen_powersave.o

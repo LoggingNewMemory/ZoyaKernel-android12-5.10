@@ -5,12 +5,12 @@
 
 #include <linux/module.h>
 #include <linux/init.h>
-#include <linux/zoya_setprop.h>
+#include <linux/zoya_resetprop.h>
 
 static int __init kana_dev_ident_init(void)
 {
-	zoya_setprop("zoyakernel.developer.is", "Kana Wesley Yamada");
-	zoya_setprop("zoya.borisovna.belova", "Если не мы, то кто?");
+	zoya_resetprop("zoyakernel.developer.is", "Kana Wesley Yamada");
+	zoya_resetprop("zoya.borisovna.belova", "Если не мы, то кто?");
 
 	return 0;
 }
