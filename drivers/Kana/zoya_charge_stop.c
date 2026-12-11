@@ -29,6 +29,7 @@ struct zoya_saved_prop {
 
 bool zoya_charge_stop_enabled = false;
 static bool zoya_charge_stop_use_icl = false;
+static bool zoya_charge_stop_use_online = false;
 static bool manual_override = false;
 static DEFINE_MUTEX(zoya_charge_stop_lock);
 
@@ -55,6 +56,10 @@ bool zoya_charge_stop_should_clamp(enum power_supply_property psp)
 
 	if (READ_ONCE(zoya_charge_stop_use_icl) &&
 	    psp == POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)
+		return true;
+
+	if (READ_ONCE(zoya_charge_stop_use_online) &&
+	    psp == POWER_SUPPLY_PROP_ONLINE)
 		return true;
 
 	return false;
@@ -85,8 +90,14 @@ static void save_orig_prop(const char *psy_name, enum power_supply_property psp,
 	}
 }
 
+enum psy_stop_stage {
+	STAGE_CC = 0,
+	STAGE_ICL,
+	STAGE_ONLINE,
+};
+
 struct psy_apply_ctx {
-	bool use_icl;
+	enum psy_stop_stage stage;
 	int applied;
 };
 
@@ -94,7 +105,7 @@ static void try_zero_psy_prop(struct power_supply *psy,
 			      enum power_supply_property psp,
 			      struct psy_apply_ctx *ctx)
 {
-	union power_supply_propval cur, zero = { .intval = 0 };
+	union power_supply_propval cur, after, zero = { .intval = 0 };
 
 	if (power_supply_property_is_writeable(psy, psp) <= 0)
 		return;
@@ -102,8 +113,14 @@ static void try_zero_psy_prop(struct power_supply *psy,
 	if (power_supply_get_property(psy, psp, &cur) == 0 && cur.intval > 0)
 		save_orig_prop(psy->desc->name, psp, cur.intval);
 
-	if (power_supply_set_property(psy, psp, &zero) == 0)
-		ctx->applied++;
+	if (power_supply_set_property(psy, psp, &zero) != 0)
+		return;
+
+	/* Verify the vendor driver actually accepted 0 (not clamped to a hardware floor) */
+	if (power_supply_get_property(psy, psp, &after) == 0 && after.intval > 0)
+		return;
+
+	ctx->applied++;
 }
 
 static int psy_stop_cb(struct device *dev, void *data)
@@ -114,11 +131,18 @@ static int psy_stop_cb(struct device *dev, void *data)
 	if (!psy || !psy->desc || !psy->desc->name)
 		return 0;
 
-	if (!ctx->use_icl) {
+	switch (ctx->stage) {
+	case STAGE_CC:
 		try_zero_psy_prop(psy, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT, ctx);
 		try_zero_psy_prop(psy, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX, ctx);
-	} else {
+		break;
+	case STAGE_ICL:
 		try_zero_psy_prop(psy, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT, ctx);
+		break;
+	case STAGE_ONLINE:
+		if (psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
+			try_zero_psy_prop(psy, POWER_SUPPLY_PROP_ONLINE, ctx);
+		break;
 	}
 
 	return 0;
@@ -127,16 +151,23 @@ static int psy_stop_cb(struct device *dev, void *data)
 static void charge_stop_apply_locked(bool stop)
 {
 	if (stop) {
-		struct psy_apply_ctx ctx = { .use_icl = false, .applied = 0 };
+		struct psy_apply_ctx ctx = { .stage = STAGE_CC, .applied = 0 };
 
 		if (power_supply_class) {
-			/* Bypass-first: CONSTANT_CHARGE_CURRENT* = 0 */
+			/* Stage 1: Bypass-first (CONSTANT_CHARGE_CURRENT* = 0) */
 			class_for_each_device(power_supply_class, NULL, &ctx, psy_stop_cb);
 
-			/* Fallback: INPUT_CURRENT_LIMIT = 0 if no charge-current prop existed */
+			/* Stage 2: INPUT_CURRENT_LIMIT = 0 if charge current was unsupported/clamped */
 			if (ctx.applied == 0) {
 				WRITE_ONCE(zoya_charge_stop_use_icl, true);
-				ctx.use_icl = true;
+				ctx.stage = STAGE_ICL;
+				class_for_each_device(power_supply_class, NULL, &ctx, psy_stop_cb);
+			}
+
+			/* Stage 3: POWER_SUPPLY_PROP_ONLINE = 0 if current limits are hardware-floored */
+			if (ctx.applied == 0) {
+				WRITE_ONCE(zoya_charge_stop_use_online, true);
+				ctx.stage = STAGE_ONLINE;
 				class_for_each_device(power_supply_class, NULL, &ctx, psy_stop_cb);
 			}
 		}
@@ -144,6 +175,7 @@ static void charge_stop_apply_locked(bool stop)
 		int i;
 
 		WRITE_ONCE(zoya_charge_stop_use_icl, false);
+		WRITE_ONCE(zoya_charge_stop_use_online, false);
 
 		/* Restore saved power_supply properties */
 		for (i = 0; i < saved_prop_count; i++) {
