@@ -149,11 +149,4 @@ config KANA_KSU_CORE
 	  Credits: Referenced and adapted from KernelSU (weishu) and KernelSU
 	  Next (KernelSU Next Team / rifsxd) under GPL-3.0.
 
-config ZOYAKERNEL_MANAGER_VERSION_VERIFIER
-	tristate "ZoyaKernel Manager Version Verifier"
-	default y
-	help
-	  Exposes the supported ZoyaKernel Manager version to user space via /proc
-	  and system properties for manager version verification.
-
 endmenu

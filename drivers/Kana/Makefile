@@ -18,4 +18,3 @@ obj-$(CONFIG_ZOYA_SAFEPROP) += zoya_safeprop.o
 obj-$(CONFIG_CPUSET_TWEAKS) += cpuset_tweaks.o
 obj-$(CONFIG_ZRAM_TWEAKS) += zram_tweaks.o
 obj-$(CONFIG_ZOYA_AFFINITY) += zoya_affinity.o
-obj-$(CONFIG_ZOYAKERNEL_MANAGER_VERSION_VERIFIER) += zoyakernel_manager_version_verifier.o
