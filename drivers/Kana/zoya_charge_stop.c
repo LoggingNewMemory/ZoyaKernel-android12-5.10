@@ -209,6 +209,76 @@ static bool try_charge_control_limit_max(struct power_supply *bat)
 	return false;
 }
 
+static bool is_usb_charger_psy(struct power_supply *psy)
+{
+	if (!psy || !psy->desc)
+		return false;
+
+	/* Never touch dedicated PD / Turbo Charge protocol supplies */
+	if (psy->desc->type == POWER_SUPPLY_TYPE_USB_PD ||
+	    psy->desc->type == POWER_SUPPLY_TYPE_USB_PD_DRP)
+		return false;
+
+	if (psy->desc->num_usb_types > 0)
+		return true;
+
+	switch (psy->desc->type) {
+	case POWER_SUPPLY_TYPE_USB:
+	case POWER_SUPPLY_TYPE_USB_DCP:
+	case POWER_SUPPLY_TYPE_USB_CDP:
+	case POWER_SUPPLY_TYPE_USB_ACA:
+	case POWER_SUPPLY_TYPE_USB_TYPE_C:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static int find_online_usb_psy_cb(struct device *dev, void *data)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct power_supply **out = data;
+	union power_supply_propval cur;
+
+	if (!psy || !psy->desc || !psy->desc->name)
+		return 0;
+
+	if (!is_usb_charger_psy(psy))
+		return 0;
+
+	if (power_supply_property_is_writeable(psy, POWER_SUPPLY_PROP_ONLINE) <= 0)
+		return 0;
+
+	if (power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &cur) != 0 ||
+	    cur.intval <= 0)
+		return 0;
+
+	*out = power_supply_get_by_name(psy->desc->name);
+	return *out ? 1 : 0;
+}
+
+static struct power_supply *get_online_usb_psy(void)
+{
+	struct power_supply *psy;
+	union power_supply_propval cur;
+
+	psy = power_supply_get_by_name("usb");
+	if (psy) {
+		if (is_usb_charger_psy(psy) &&
+		    power_supply_property_is_writeable(psy, POWER_SUPPLY_PROP_ONLINE) > 0 &&
+		    power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &cur) == 0 &&
+		    cur.intval > 0)
+			return psy;
+		power_supply_put(psy);
+	}
+
+	psy = NULL;
+	if (power_supply_class)
+		class_for_each_device(power_supply_class, NULL, &psy, find_online_usb_psy_cb);
+
+	return psy;
+}
+
 static void charge_stop_apply_locked(bool stop)
 {
 	struct power_supply *bat = NULL;
@@ -225,7 +295,7 @@ static void charge_stop_apply_locked(bool stop)
 		 * 1. battery CONSTANT_CHARGE_CURRENT / CONSTANT_CHARGE_CURRENT_MAX = 0
 		 * 2. battery / usb INPUT_CURRENT_LIMIT = 0
 		 * 3. battery CHARGE_CONTROL_LIMIT = CHARGE_CONTROL_LIMIT_MAX (Qualcomm QTI GKI)
-		 * 4. exact "usb" ONLINE = 0 (last-resort fallback, e.g. MediaTek)
+		 * 4. active USB charger ONLINE = 0 (last-resort fallback, e.g. MediaTek)
 		 */
 		if (bat && (try_zero_prop(bat, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT) ||
 			    try_zero_prop(bat, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX) ||
@@ -238,6 +308,11 @@ static void charge_stop_apply_locked(bool stop)
 		if (bat && try_charge_control_limit_max(bat))
 			goto out_put;
 
+		if (usb) {
+			power_supply_put(usb);
+			usb = NULL;
+		}
+		usb = get_online_usb_psy();
 		if (usb && try_zero_prop(usb, POWER_SUPPLY_PROP_ONLINE))
 			goto out_put;
 
