@@ -982,10 +982,11 @@ int power_supply_set_property(struct power_supply *psy,
 		return -ENODEV;
 
 #ifdef CONFIG_ZOYA_CHARGE_STOP
-	if (unlikely(zoya_charge_stop_should_clamp(psp)) && val && val->intval > 0) {
-		union power_supply_propval clamped = { .intval = 0 };
+	if (unlikely(zoya_charge_stop_is_enabled()) && val) {
+		union power_supply_propval clamped = *val;
 
-		return psy->desc->set_property(psy, psp, &clamped);
+		if (zoya_charge_stop_clamp_prop(psy, psp, &clamped))
+			return psy->desc->set_property(psy, psp, &clamped);
 	}
 #endif
 
