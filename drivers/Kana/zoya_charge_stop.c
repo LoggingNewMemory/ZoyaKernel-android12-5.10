@@ -19,7 +19,7 @@
 #define ZOYA_AUTO_STOP_MIN_PCT     80
 #define ZOYA_AUTO_STOP_MAX_PCT     95
 #define ZOYA_AUTO_STOP_DEFAULT_PCT 80
-#define ZOYA_AUTO_STOP_HYSTERESIS  3
+#define ZOYA_AUTO_STOP_HYSTERESIS  5
 
 bool zoya_charge_stop_enabled = false;
 static bool manual_stop_enabled = false;
