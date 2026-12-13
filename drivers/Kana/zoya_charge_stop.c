@@ -176,7 +176,7 @@ static bool try_zero_prop(struct power_supply *psy, enum power_supply_property p
 
 static bool try_charge_control_limit_max(struct power_supply *bat)
 {
-	union power_supply_propval cur, limit_max, after;
+	union power_supply_propval cur, limit_max, target, after;
 
 	if (!bat || !bat->desc || !bat->desc->name)
 		return false;
@@ -192,16 +192,24 @@ static bool try_charge_control_limit_max(struct power_supply *bat)
 	    cur.intval < 0)
 		return false;
 
+	target.intval = limit_max.intval;
 	if (power_supply_set_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
-				      &limit_max) != 0)
-		return false;
+				      &target) != 0) {
+		if (limit_max.intval <= 1)
+			return false;
+		/* Some QTI drivers expose num_thermal_levels as MAX, valid max index is MAX - 1 */
+		target.intval = limit_max.intval - 1;
+		if (power_supply_set_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
+					      &target) != 0)
+			return false;
+	}
 
 	if (power_supply_get_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT, &after) == 0 &&
-	    after.intval == limit_max.intval) {
+	    after.intval == target.intval) {
 		set_active_clamp(bat->desc->name, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
-				 cur.intval, limit_max.intval, true);
+				 cur.intval, target.intval, true);
 		pr_info("zoya_charge_stop: stopped via %s charge_control_limit (orig=%d -> %d)\n",
-			bat->desc->name, cur.intval, limit_max.intval);
+			bat->desc->name, cur.intval, target.intval);
 		return true;
 	}
 
@@ -211,10 +219,14 @@ static bool try_charge_control_limit_max(struct power_supply *bat)
 
 static bool is_usb_charger_psy(struct power_supply *psy)
 {
-	if (!psy || !psy->desc)
+	if (!psy || !psy->desc || !psy->desc->name)
 		return false;
 
-	/* Never touch dedicated PD / Turbo Charge protocol supplies */
+	/* Never touch USB-C UCSI/TCPM source or PD protocol supplies */
+	if (strncmp(psy->desc->name, "ucsi-", 5) == 0 ||
+	    strncmp(psy->desc->name, "tcpm-", 5) == 0)
+		return false;
+
 	if (psy->desc->type == POWER_SUPPLY_TYPE_USB_PD ||
 	    psy->desc->type == POWER_SUPPLY_TYPE_USB_PD_DRP)
 		return false;
@@ -315,6 +327,8 @@ static void charge_stop_apply_locked(bool stop)
 		usb = get_online_usb_psy();
 		if (usb && try_zero_prop(usb, POWER_SUPPLY_PROP_ONLINE))
 			goto out_put;
+
+		pr_info("zoya_charge_stop: no supported GKI charge-stop property found\n");
 
 out_put:
 		if (usb)
