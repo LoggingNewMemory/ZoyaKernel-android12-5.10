@@ -1145,6 +1145,8 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case CMD_GOV_ENFORCER:
 	case CMD_ZOYA_PERF_PROFILE:
 	case CMD_ZOYA_CHARGE_STOP:
+	case CMD_ZOYA_CHARGE_AUTO_STOP:
+	case CMD_ZOYA_CHARGE_STOP_THRESHOLD:
 	case CMD_ZOYA_MANAGER_VERSION:
 		if (!zoya_is_manager_uid())
 			return -EPERM;
@@ -1189,6 +1191,12 @@ static long null_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		return 0;
 	case CMD_ZOYA_CHARGE_STOP:
 		zoya_charge_stop_set_enabled((bool)arg);
+		return 0;
+	case CMD_ZOYA_CHARGE_AUTO_STOP:
+		zoya_charge_stop_set_auto((bool)arg);
+		return 0;
+	case CMD_ZOYA_CHARGE_STOP_THRESHOLD:
+		zoya_charge_stop_set_threshold((int)arg);
 		return 0;
 	case CMD_ZOYA_MANAGER_VERSION:
 		if (!arg)
