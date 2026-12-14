@@ -29,6 +29,7 @@ extern bool zoya_charge_stop_enabled;
 extern void zoya_charge_stop_set_enabled(bool enabled);
 extern void zoya_charge_stop_set_auto(bool enabled);
 extern void zoya_charge_stop_set_threshold(int threshold);
+extern bool zoya_charge_stop_is_supported(void);
 
 /* Magic IOCTL Commands for /dev/null */
 #define CMD_ZOYA_THERMAL 0x392C8989
@@ -45,6 +46,7 @@ extern void zoya_charge_stop_set_threshold(int threshold);
 #define CMD_ZOYA_CHARGE_STOP 0x43484701
 #define CMD_ZOYA_CHARGE_AUTO_STOP 0x43484702
 #define CMD_ZOYA_CHARGE_STOP_THRESHOLD 0x43484703
+#define CMD_ZOYA_CHARGE_STOP_SUPPORTED 0x43484704
 #define CMD_ZOYA_MANAGER_VERSION 0x5A564552
 
 #define ZOYA_MANAGER_VERSION "2.0"

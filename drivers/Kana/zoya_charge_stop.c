@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // drivers/Kana/zoya_charge_stop.c
-// Zoya Universal GKI Charge Stop — Pure GKI power_supply API
+// Zoya Universal GKI Charge Stop — USB POWER_SUPPLY_PROP_ONLINE cutoff
 // Author: Kana Wesley Yamada
 
 #include <linux/module.h>
@@ -35,13 +35,10 @@ static bool threshold_override = false;
 static DEFINE_MUTEX(zoya_charge_stop_lock);
 static DEFINE_SPINLOCK(clamp_lock);
 
-/* Active target & clamp state (strictly scoped to one psy + one psp) */
+/* Active target & clamp state (strictly scoped to one psy + POWER_SUPPLY_PROP_ONLINE) */
 static bool clamp_active = false;
 static char target_psy_name[64];
-static enum power_supply_property target_psp;
-static int target_orig_val;
-static int target_stop_val;
-static bool target_is_min_floor;
+static int target_orig_online;
 
 static struct delayed_work charge_stop_init_work;
 static struct work_struct charge_stop_work;
@@ -59,24 +56,17 @@ bool zoya_charge_stop_clamp_prop(struct power_supply *psy,
 	unsigned long flags;
 	bool clamped = false;
 
-	if (!READ_ONCE(clamp_active) || !psy || !psy->desc || !psy->desc->name || !val)
+	if (!READ_ONCE(clamp_active) ||
+	    psp != POWER_SUPPLY_PROP_ONLINE ||
+	    !psy || !psy->desc || !psy->desc->name || !val)
 		return false;
 
 	spin_lock_irqsave(&clamp_lock, flags);
 	if (clamp_active &&
-	    target_psp == psp &&
-	    strcmp(psy->desc->name, target_psy_name) == 0) {
-		if (target_is_min_floor) {
-			if (val->intval < target_stop_val) {
-				val->intval = target_stop_val;
-				clamped = true;
-			}
-		} else {
-			if (val->intval > target_stop_val) {
-				val->intval = target_stop_val;
-				clamped = true;
-			}
-		}
+	    strcmp(psy->desc->name, target_psy_name) == 0 &&
+	    val->intval > 0) {
+		val->intval = 0;
+		clamped = true;
 	}
 	spin_unlock_irqrestore(&clamp_lock, flags);
 
@@ -84,24 +74,18 @@ bool zoya_charge_stop_clamp_prop(struct power_supply *psy,
 }
 EXPORT_SYMBOL(zoya_charge_stop_clamp_prop);
 
-static void set_active_clamp(const char *psy_name, enum power_supply_property psp,
-			     int orig_val, int stop_val, bool is_min_floor)
+static void set_active_clamp(const char *psy_name, int orig_online)
 {
 	unsigned long flags;
 
 	spin_lock_irqsave(&clamp_lock, flags);
 	strlcpy(target_psy_name, psy_name, sizeof(target_psy_name));
-	target_psp = psp;
-	target_orig_val = orig_val;
-	target_stop_val = stop_val;
-	target_is_min_floor = is_min_floor;
+	target_orig_online = orig_online;
 	WRITE_ONCE(clamp_active, true);
 	spin_unlock_irqrestore(&clamp_lock, flags);
 }
 
-static bool clear_active_clamp(char *out_name, size_t name_sz,
-			       enum power_supply_property *out_psp,
-			       int *out_orig_val)
+static bool clear_active_clamp(char *out_name, size_t name_sz, int *out_orig_online)
 {
 	unsigned long flags;
 	bool was_active;
@@ -110,8 +94,7 @@ static bool clear_active_clamp(char *out_name, size_t name_sz,
 	was_active = clamp_active;
 	if (was_active) {
 		strlcpy(out_name, target_psy_name, name_sz);
-		*out_psp = target_psp;
-		*out_orig_val = target_orig_val;
+		*out_orig_online = target_orig_online;
 		WRITE_ONCE(clamp_active, false);
 	}
 	spin_unlock_irqrestore(&clamp_lock, flags);
@@ -119,116 +102,17 @@ static bool clear_active_clamp(char *out_name, size_t name_sz,
 	return was_active;
 }
 
-static int find_battery_psy_cb(struct device *dev, void *data)
-{
-	struct power_supply *psy = dev_get_drvdata(dev);
-	struct power_supply **out = data;
-
-	if (!psy || !psy->desc || !psy->desc->name ||
-	    psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
-		return 0;
-
-	*out = power_supply_get_by_name(psy->desc->name);
-	return *out ? 1 : 0;
-}
-
-static struct power_supply *get_battery_psy(void)
-{
-	struct power_supply *psy;
-
-	psy = power_supply_get_by_name("battery");
-	if (psy)
-		return psy;
-
-	if (power_supply_class)
-		class_for_each_device(power_supply_class, NULL, &psy, find_battery_psy_cb);
-
-	return psy;
-}
-
-static bool try_zero_prop(struct power_supply *psy, enum power_supply_property psp)
-{
-	union power_supply_propval cur, after, zero = { .intval = 0 };
-
-	if (!psy || !psy->desc || !psy->desc->name)
-		return false;
-
-	if (power_supply_property_is_writeable(psy, psp) <= 0)
-		return false;
-
-	if (power_supply_get_property(psy, psp, &cur) != 0 || cur.intval <= 0)
-		return false;
-
-	if (power_supply_set_property(psy, psp, &zero) != 0)
-		return false;
-
-	if (power_supply_get_property(psy, psp, &after) == 0 && after.intval == 0) {
-		set_active_clamp(psy->desc->name, psp, cur.intval, 0, false);
-		pr_info("zoya_charge_stop: stopped via %s prop=%d (orig=%d -> 0)\n",
-			psy->desc->name, psp, cur.intval);
-		return true;
-	}
-
-	/* Driver ignored or clamped away from 0; restore original value */
-	power_supply_set_property(psy, psp, &cur);
-	return false;
-}
-
-static bool try_charge_control_limit_max(struct power_supply *bat)
-{
-	union power_supply_propval cur, limit_max, target, after;
-
-	if (!bat || !bat->desc || !bat->desc->name)
-		return false;
-
-	if (power_supply_property_is_writeable(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT) <= 0)
-		return false;
-
-	if (power_supply_get_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
-				      &limit_max) != 0 || limit_max.intval <= 0)
-		return false;
-
-	if (power_supply_get_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT, &cur) != 0 ||
-	    cur.intval < 0)
-		return false;
-
-	target.intval = limit_max.intval;
-	if (power_supply_set_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
-				      &target) != 0) {
-		if (limit_max.intval <= 1)
-			return false;
-		/* Some QTI drivers expose num_thermal_levels as MAX, valid max index is MAX - 1 */
-		target.intval = limit_max.intval - 1;
-		if (power_supply_set_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
-					      &target) != 0)
-			return false;
-	}
-
-	if (power_supply_get_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT, &after) == 0 &&
-	    after.intval == target.intval) {
-		set_active_clamp(bat->desc->name, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
-				 cur.intval, target.intval, true);
-		pr_info("zoya_charge_stop: stopped via %s charge_control_limit (orig=%d -> %d)\n",
-			bat->desc->name, cur.intval, target.intval);
-		return true;
-	}
-
-	power_supply_set_property(bat, POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT, &cur);
-	return false;
-}
-
 static bool is_usb_charger_psy(struct power_supply *psy)
 {
-	if (!psy || !psy->desc || !psy->desc->name)
+	if (!psy || !psy->desc)
 		return false;
 
-	/* Never touch USB-C UCSI/TCPM source or PD protocol supplies */
-	if (strncmp(psy->desc->name, "ucsi-", 5) == 0 ||
-	    strncmp(psy->desc->name, "tcpm-", 5) == 0)
+	if (psy->desc->type == POWER_SUPPLY_TYPE_BATTERY ||
+	    psy->desc->type == POWER_SUPPLY_TYPE_WIRELESS)
 		return false;
 
-	if (psy->desc->type == POWER_SUPPLY_TYPE_USB_PD ||
-	    psy->desc->type == POWER_SUPPLY_TYPE_USB_PD_DRP)
+	/* Exclude USB-PD source controllers (e.g. TCPM) which make VOLTAGE_NOW writeable */
+	if (power_supply_property_is_writeable(psy, POWER_SUPPLY_PROP_VOLTAGE_NOW) > 0)
 		return false;
 
 	if (psy->desc->num_usb_types > 0)
@@ -240,11 +124,39 @@ static bool is_usb_charger_psy(struct power_supply *psy)
 	case POWER_SUPPLY_TYPE_USB_CDP:
 	case POWER_SUPPLY_TYPE_USB_ACA:
 	case POWER_SUPPLY_TYPE_USB_TYPE_C:
+	case POWER_SUPPLY_TYPE_USB_PD:
+	case POWER_SUPPLY_TYPE_USB_PD_DRP:
 		return true;
 	default:
 		return false;
 	}
 }
+
+static int compat_scan_cb(struct device *dev, void *data)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	bool *supported = data;
+
+	if (is_usb_charger_psy(psy) &&
+	    power_supply_property_is_writeable(psy, POWER_SUPPLY_PROP_ONLINE) > 0) {
+		*supported = true;
+		return 1;
+	}
+
+	return 0;
+}
+
+bool zoya_charge_stop_is_supported(void)
+{
+	bool supported = false;
+
+	if (!power_supply_class)
+		return false;
+
+	class_for_each_device(power_supply_class, NULL, &supported, compat_scan_cb);
+	return supported;
+}
+EXPORT_SYMBOL(zoya_charge_stop_is_supported);
 
 static int find_online_usb_psy_cb(struct device *dev, void *data)
 {
@@ -271,20 +183,8 @@ static int find_online_usb_psy_cb(struct device *dev, void *data)
 
 static struct power_supply *get_online_usb_psy(void)
 {
-	struct power_supply *psy;
-	union power_supply_propval cur;
+	struct power_supply *psy = NULL;
 
-	psy = power_supply_get_by_name("usb");
-	if (psy) {
-		if (is_usb_charger_psy(psy) &&
-		    power_supply_property_is_writeable(psy, POWER_SUPPLY_PROP_ONLINE) > 0 &&
-		    power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &cur) == 0 &&
-		    cur.intval > 0)
-			return psy;
-		power_supply_put(psy);
-	}
-
-	psy = NULL;
 	if (power_supply_class)
 		class_for_each_device(power_supply_class, NULL, &psy, find_online_usb_psy_cb);
 
@@ -293,63 +193,50 @@ static struct power_supply *get_online_usb_psy(void)
 
 static void charge_stop_apply_locked(bool stop)
 {
-	struct power_supply *bat = NULL;
-	struct power_supply *usb = NULL;
-
 	if (stop) {
+		struct power_supply *usb;
+		union power_supply_propval cur, after, zero = { .intval = 0 };
+
 		if (READ_ONCE(clamp_active))
 			return;
 
-		bat = get_battery_psy();
-		usb = power_supply_get_by_name("usb");
-
-		/*
-		 * 1. battery CONSTANT_CHARGE_CURRENT / CONSTANT_CHARGE_CURRENT_MAX = 0
-		 * 2. battery / usb INPUT_CURRENT_LIMIT = 0
-		 * 3. battery CHARGE_CONTROL_LIMIT = CHARGE_CONTROL_LIMIT_MAX (Qualcomm QTI GKI)
-		 * 4. active USB charger ONLINE = 0 (last-resort fallback, e.g. MediaTek)
-		 */
-		if (bat && (try_zero_prop(bat, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT) ||
-			    try_zero_prop(bat, POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX) ||
-			    try_zero_prop(bat, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT)))
-			goto out_put;
-
-		if (usb && try_zero_prop(usb, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT))
-			goto out_put;
-
-		if (bat && try_charge_control_limit_max(bat))
-			goto out_put;
-
-		if (usb) {
-			power_supply_put(usb);
-			usb = NULL;
+		if (!zoya_charge_stop_is_supported()) {
+			pr_info("zoya_charge_stop: not supported on this device, skipping\n");
+			return;
 		}
+
 		usb = get_online_usb_psy();
-		if (usb && try_zero_prop(usb, POWER_SUPPLY_PROP_ONLINE))
-			goto out_put;
+		if (!usb)
+			return;
 
-		pr_info("zoya_charge_stop: no supported GKI charge-stop property found\n");
+		if (power_supply_get_property(usb, POWER_SUPPLY_PROP_ONLINE, &cur) == 0 &&
+		    cur.intval > 0) {
+			if (power_supply_set_property(usb, POWER_SUPPLY_PROP_ONLINE, &zero) == 0 &&
+			    power_supply_get_property(usb, POWER_SUPPLY_PROP_ONLINE, &after) == 0 &&
+			    after.intval == 0) {
+				set_active_clamp(usb->desc->name, cur.intval);
+				pr_info("zoya_charge_stop: cut online on %s (was %d)\n",
+					usb->desc->name, cur.intval);
+			} else {
+				power_supply_set_property(usb, POWER_SUPPLY_PROP_ONLINE, &cur);
+			}
+		}
 
-out_put:
-		if (usb)
-			power_supply_put(usb);
-		if (bat)
-			power_supply_put(bat);
+		power_supply_put(usb);
 	} else {
 		char psy_name[64];
-		enum power_supply_property psp;
-		int orig_val;
+		int orig_online;
 
-		if (clear_active_clamp(psy_name, sizeof(psy_name), &psp, &orig_val)) {
+		if (clear_active_clamp(psy_name, sizeof(psy_name), &orig_online)) {
 			struct power_supply *psy = power_supply_get_by_name(psy_name);
 
 			if (psy) {
-				union power_supply_propval val = { .intval = orig_val };
+				union power_supply_propval val = { .intval = orig_online };
 
-				power_supply_set_property(psy, psp, &val);
+				power_supply_set_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
 				power_supply_put(psy);
-				pr_info("zoya_charge_stop: restored %s prop=%d -> %d\n",
-					psy_name, psp, orig_val);
+				pr_info("zoya_charge_stop: restored online on %s -> %d\n",
+					psy_name, orig_online);
 			}
 		}
 	}
@@ -357,24 +244,45 @@ out_put:
 
 static void charge_stop_sync_locked(void)
 {
-	bool effective = manual_stop_enabled || (auto_stop_enabled && auto_stop_triggered);
+	bool effective;
+
+	if (!zoya_charge_stop_is_supported()) {
+		WRITE_ONCE(zoya_charge_stop_enabled, false);
+		return;
+	}
+
+	effective = manual_stop_enabled || (auto_stop_enabled && auto_stop_triggered);
 
 	if (effective != zoya_charge_stop_enabled) {
 		WRITE_ONCE(zoya_charge_stop_enabled, effective);
 		charge_stop_apply_locked(effective);
 	} else if (effective && !READ_ONCE(clamp_active)) {
-		/* Engage once charger becomes active (e.g. plugged in after enabling) */
 		charge_stop_apply_locked(true);
 	}
 }
 
+static int find_battery_psy_cb(struct device *dev, void *data)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct power_supply **out = data;
+
+	if (!psy || !psy->desc || !psy->desc->name ||
+	    psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
+		return 0;
+
+	*out = power_supply_get_by_name(psy->desc->name);
+	return *out ? 1 : 0;
+}
+
 static int get_battery_capacity(void)
 {
-	struct power_supply *bat;
+	struct power_supply *bat = NULL;
 	union power_supply_propval val;
 	int cap = -1;
 
-	bat = get_battery_psy();
+	if (power_supply_class)
+			class_for_each_device(power_supply_class, NULL, &bat, find_battery_psy_cb);
+
 	if (!bat)
 		return -1;
 
@@ -390,7 +298,7 @@ static void auto_stop_evaluate_locked(bool allow_immediate_resume)
 {
 	int cap;
 
-	if (!auto_stop_enabled) {
+	if (!auto_stop_enabled || !zoya_charge_stop_is_supported()) {
 		auto_stop_triggered = false;
 		charge_stop_sync_locked();
 		return;
@@ -455,6 +363,13 @@ static struct notifier_block charge_stop_psy_nb = {
 void zoya_charge_stop_set_enabled(bool enabled)
 {
 	mutex_lock(&zoya_charge_stop_lock);
+	if (!zoya_charge_stop_is_supported()) {
+		manual_stop_enabled = false;
+		WRITE_ONCE(zoya_charge_stop_enabled, false);
+		mutex_unlock(&zoya_charge_stop_lock);
+		pr_info("zoya_charge_stop: ignored manual toggle (not supported)\n");
+		return;
+	}
 	manual_override = true;
 	manual_stop_enabled = enabled;
 	charge_stop_sync_locked();
@@ -469,6 +384,14 @@ EXPORT_SYMBOL(zoya_charge_stop_set_enabled);
 void zoya_charge_stop_set_auto(bool enabled)
 {
 	mutex_lock(&zoya_charge_stop_lock);
+	if (!zoya_charge_stop_is_supported()) {
+		WRITE_ONCE(auto_stop_enabled, false);
+		auto_stop_triggered = false;
+		WRITE_ONCE(zoya_charge_stop_enabled, false);
+		mutex_unlock(&zoya_charge_stop_lock);
+		pr_info("zoya_charge_stop: ignored auto toggle (not supported)\n");
+		return;
+	}
 	auto_override = true;
 	WRITE_ONCE(auto_stop_enabled, enabled);
 	auto_stop_evaluate_locked(true);
@@ -492,7 +415,7 @@ void zoya_charge_stop_set_threshold(int threshold)
 	mutex_lock(&zoya_charge_stop_lock);
 	threshold_override = true;
 	auto_stop_threshold = threshold;
-	if (auto_stop_enabled)
+	if (auto_stop_enabled && zoya_charge_stop_is_supported())
 		auto_stop_evaluate_locked(true);
 	mutex_unlock(&zoya_charge_stop_lock);
 
@@ -503,8 +426,16 @@ EXPORT_SYMBOL(zoya_charge_stop_set_threshold);
 static void charge_stop_init_worker(struct work_struct *work)
 {
 	char cfg[16] = {0};
+	bool supported;
 
 	mutex_lock(&zoya_charge_stop_lock);
+
+	supported = zoya_charge_stop_is_supported();
+	if (!supported) {
+		mutex_unlock(&zoya_charge_stop_lock);
+		pr_info("zoya_charge_stop: device not supported, disabled\n");
+		return;
+	}
 
 	if (zoya_manager_is_installed()) {
 		if (!threshold_override) {
@@ -536,7 +467,7 @@ static void charge_stop_init_worker(struct work_struct *work)
 
 	mutex_unlock(&zoya_charge_stop_lock);
 
-	pr_info("zoya_charge_stop: boot config evaluated (manual=%d, auto=%d, threshold=%d%%)\n",
+	pr_info("zoya_charge_stop: boot config evaluated (supported=1, manual=%d, auto=%d, threshold=%d%%)\n",
 		manual_stop_enabled, auto_stop_enabled, auto_stop_threshold);
 }
 
