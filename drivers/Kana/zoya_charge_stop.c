@@ -191,6 +191,25 @@ static struct power_supply *get_online_usb_psy(void)
 	return psy;
 }
 
+static bool is_charger_physically_present(struct power_supply *psy)
+{
+	union power_supply_propval val;
+
+	/* Authoritative: if PRESENT is supported, trust it directly */
+	if (power_supply_get_property(psy, POWER_SUPPLY_PROP_PRESENT, &val) == 0)
+		return val.intval > 0;
+
+	/* Authoritative: if VBUS voltage (uV) is supported, require >= 3.5V */
+	if (power_supply_get_property(psy, POWER_SUPPLY_PROP_VOLTAGE_NOW, &val) == 0)
+		return val.intval >= 3500000;
+
+	/* Fallback: USB_TYPE != UNKNOWN */
+	if (power_supply_get_property(psy, POWER_SUPPLY_PROP_USB_TYPE, &val) == 0)
+		return val.intval != POWER_SUPPLY_USB_TYPE_UNKNOWN;
+
+	return false;
+}
+
 static void charge_stop_apply_locked(bool stop)
 {
 	if (stop) {
@@ -231,12 +250,17 @@ static void charge_stop_apply_locked(bool stop)
 			struct power_supply *psy = power_supply_get_by_name(psy_name);
 
 			if (psy) {
-				union power_supply_propval val = { .intval = orig_online };
+				if (is_charger_physically_present(psy)) {
+					union power_supply_propval val = { .intval = orig_online };
 
-				power_supply_set_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
+					power_supply_set_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
+					pr_info("zoya_charge_stop: restored online on %s -> %d\n",
+						psy_name, orig_online);
+				} else {
+					pr_info("zoya_charge_stop: skipped restore on %s (unplugged)\n",
+						psy_name);
+				}
 				power_supply_put(psy);
-				pr_info("zoya_charge_stop: restored online on %s -> %d\n",
-					psy_name, orig_online);
 			}
 		}
 	}
@@ -323,9 +347,50 @@ static void auto_stop_evaluate_locked(bool allow_immediate_resume)
 	charge_stop_sync_locked();
 }
 
+static bool check_unplugged_locked(void)
+{
+	char psy_name[64];
+	int orig_online;
+	struct power_supply *psy;
+	unsigned long flags;
+	bool active;
+	bool unplugged = false;
+
+	spin_lock_irqsave(&clamp_lock, flags);
+	active = clamp_active;
+	if (active)
+		strlcpy(psy_name, target_psy_name, sizeof(psy_name));
+	spin_unlock_irqrestore(&clamp_lock, flags);
+
+	if (!active)
+		return false;
+
+	psy = power_supply_get_by_name(psy_name);
+	if (!psy)
+		return false;
+
+	if (!is_charger_physically_present(psy)) {
+		clear_active_clamp(psy_name, sizeof(psy_name), &orig_online);
+		if (!manual_stop_enabled) {
+			auto_stop_triggered = false;
+			WRITE_ONCE(zoya_charge_stop_enabled, false);
+		}
+		unplugged = true;
+		pr_info("zoya_charge_stop: %s unplugged, returned to untouched state\n",
+			psy_name);
+	}
+
+	power_supply_put(psy);
+	return unplugged;
+}
+
 static void charge_stop_work_fn(struct work_struct *work)
 {
 	mutex_lock(&zoya_charge_stop_lock);
+	if (check_unplugged_locked()) {
+		mutex_unlock(&zoya_charge_stop_lock);
+		return;
+	}
 	if (auto_stop_enabled)
 		auto_stop_evaluate_locked(false);
 	else
@@ -345,8 +410,7 @@ static int charge_stop_psy_notifier(struct notifier_block *nb,
 	    READ_ONCE(auto_stop_enabled)) {
 		schedule_work(&charge_stop_work);
 	} else if (psy->desc->type != POWER_SUPPLY_TYPE_BATTERY &&
-		   READ_ONCE(zoya_charge_stop_enabled) &&
-		   !READ_ONCE(clamp_active)) {
+		   (READ_ONCE(zoya_charge_stop_enabled) || READ_ONCE(clamp_active))) {
 		schedule_work(&charge_stop_work);
 	}
 
