@@ -39,6 +39,7 @@ static DEFINE_SPINLOCK(clamp_lock);
 static bool clamp_active = false;
 static char target_psy_name[64];
 static int target_orig_online;
+static bool target_presence_reliable = false;
 
 static struct delayed_work charge_stop_init_work;
 static struct work_struct charge_stop_work;
@@ -74,18 +75,20 @@ bool zoya_charge_stop_clamp_prop(struct power_supply *psy,
 }
 EXPORT_SYMBOL(zoya_charge_stop_clamp_prop);
 
-static void set_active_clamp(const char *psy_name, int orig_online)
+static void set_active_clamp(const char *psy_name, int orig_online, bool presence_reliable)
 {
 	unsigned long flags;
 
 	spin_lock_irqsave(&clamp_lock, flags);
 	strlcpy(target_psy_name, psy_name, sizeof(target_psy_name));
 	target_orig_online = orig_online;
+	target_presence_reliable = presence_reliable;
 	WRITE_ONCE(clamp_active, true);
 	spin_unlock_irqrestore(&clamp_lock, flags);
 }
 
-static bool clear_active_clamp(char *out_name, size_t name_sz, int *out_orig_online)
+static bool clear_active_clamp(char *out_name, size_t name_sz,
+			       int *out_orig_online, bool *out_presence_reliable)
 {
 	unsigned long flags;
 	bool was_active;
@@ -95,6 +98,9 @@ static bool clear_active_clamp(char *out_name, size_t name_sz, int *out_orig_onl
 	if (was_active) {
 		strlcpy(out_name, target_psy_name, name_sz);
 		*out_orig_online = target_orig_online;
+		if (out_presence_reliable)
+			*out_presence_reliable = target_presence_reliable;
+		target_presence_reliable = false;
 		WRITE_ONCE(clamp_active, false);
 	}
 	spin_unlock_irqrestore(&clamp_lock, flags);
@@ -233,9 +239,11 @@ static void charge_stop_apply_locked(bool stop)
 			if (power_supply_set_property(usb, POWER_SUPPLY_PROP_ONLINE, &zero) == 0 &&
 			    power_supply_get_property(usb, POWER_SUPPLY_PROP_ONLINE, &after) == 0 &&
 			    after.intval == 0) {
-				set_active_clamp(usb->desc->name, cur.intval);
-				pr_info("zoya_charge_stop: cut online on %s (was %d)\n",
-					usb->desc->name, cur.intval);
+				bool present_after_cut = is_charger_physically_present(usb);
+
+				set_active_clamp(usb->desc->name, cur.intval, present_after_cut);
+				pr_info("zoya_charge_stop: cut online on %s (was %d, present_reliable=%d)\n",
+					usb->desc->name, cur.intval, present_after_cut);
 			} else {
 				power_supply_set_property(usb, POWER_SUPPLY_PROP_ONLINE, &cur);
 			}
@@ -245,19 +253,21 @@ static void charge_stop_apply_locked(bool stop)
 	} else {
 		char psy_name[64];
 		int orig_online;
+		bool presence_reliable = false;
 
-		if (clear_active_clamp(psy_name, sizeof(psy_name), &orig_online)) {
+		if (clear_active_clamp(psy_name, sizeof(psy_name),
+				       &orig_online, &presence_reliable)) {
 			struct power_supply *psy = power_supply_get_by_name(psy_name);
 
 			if (psy) {
-				if (is_charger_physically_present(psy)) {
+				if (presence_reliable && is_charger_physically_present(psy)) {
 					union power_supply_propval val = { .intval = orig_online };
 
 					power_supply_set_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
 					pr_info("zoya_charge_stop: restored online on %s -> %d\n",
 						psy_name, orig_online);
 				} else {
-					pr_info("zoya_charge_stop: skipped restore on %s (unplugged)\n",
+					pr_info("zoya_charge_stop: skipped restore on %s (unplugged or no presence telemetry)\n",
 						psy_name);
 				}
 				power_supply_put(psy);
@@ -336,6 +346,7 @@ static void auto_stop_evaluate_locked(bool allow_immediate_resume)
 				cap, auto_stop_threshold);
 		}
 	} else if (allow_immediate_resume ||
+		   !READ_ONCE(clamp_active) ||
 		   cap <= auto_stop_threshold - ZOYA_AUTO_STOP_HYSTERESIS) {
 		if (auto_stop_triggered) {
 			auto_stop_triggered = false;
@@ -354,15 +365,17 @@ static bool check_unplugged_locked(void)
 	struct power_supply *psy;
 	unsigned long flags;
 	bool active;
+	bool presence_reliable;
 	bool unplugged = false;
 
 	spin_lock_irqsave(&clamp_lock, flags);
 	active = clamp_active;
+	presence_reliable = target_presence_reliable;
 	if (active)
 		strlcpy(psy_name, target_psy_name, sizeof(psy_name));
 	spin_unlock_irqrestore(&clamp_lock, flags);
 
-	if (!active)
+	if (!active || !presence_reliable)
 		return false;
 
 	psy = power_supply_get_by_name(psy_name);
@@ -370,7 +383,7 @@ static bool check_unplugged_locked(void)
 		return false;
 
 	if (!is_charger_physically_present(psy)) {
-		clear_active_clamp(psy_name, sizeof(psy_name), &orig_online);
+		clear_active_clamp(psy_name, sizeof(psy_name), &orig_online, NULL);
 		if (!manual_stop_enabled) {
 			auto_stop_triggered = false;
 			WRITE_ONCE(zoya_charge_stop_enabled, false);
@@ -406,11 +419,9 @@ static int charge_stop_psy_notifier(struct notifier_block *nb,
 	if (event != PSY_EVENT_PROP_CHANGED || !psy || !psy->desc)
 		return NOTIFY_OK;
 
-	if (psy->desc->type == POWER_SUPPLY_TYPE_BATTERY &&
-	    READ_ONCE(auto_stop_enabled)) {
-		schedule_work(&charge_stop_work);
-	} else if (psy->desc->type != POWER_SUPPLY_TYPE_BATTERY &&
-		   (READ_ONCE(zoya_charge_stop_enabled) || READ_ONCE(clamp_active))) {
+	if (READ_ONCE(auto_stop_enabled) ||
+	    READ_ONCE(zoya_charge_stop_enabled) ||
+	    READ_ONCE(clamp_active)) {
 		schedule_work(&charge_stop_work);
 	}
 
