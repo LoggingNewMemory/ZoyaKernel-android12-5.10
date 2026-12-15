@@ -261,36 +261,31 @@ static void charge_stop_sync_locked(void)
 	}
 }
 
-static int find_battery_psy_cb(struct device *dev, void *data)
+static int battery_cap_cb(struct device *dev, void *data)
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
-	struct power_supply **out = data;
+	union power_supply_propval val;
+	int *out_cap = data;
 
-	if (!psy || !psy->desc || !psy->desc->name ||
-	    psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
+	if (!psy || !psy->desc || psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
 		return 0;
 
-	*out = power_supply_get_by_name(psy->desc->name);
-	return *out ? 1 : 0;
+	if (power_supply_get_property(psy, POWER_SUPPLY_PROP_CAPACITY, &val) == 0 &&
+	    val.intval >= 0 && val.intval <= 100) {
+		*out_cap = val.intval;
+		return 1;
+	}
+
+	return 0;
 }
 
 static int get_battery_capacity(void)
 {
-	struct power_supply *bat = NULL;
-	union power_supply_propval val;
 	int cap = -1;
 
 	if (power_supply_class)
-			class_for_each_device(power_supply_class, NULL, &bat, find_battery_psy_cb);
+		class_for_each_device(power_supply_class, NULL, &cap, battery_cap_cb);
 
-	if (!bat)
-		return -1;
-
-	if (power_supply_get_property(bat, POWER_SUPPLY_PROP_CAPACITY, &val) == 0 &&
-	    val.intval >= 0 && val.intval <= 100)
-		cap = val.intval;
-
-	power_supply_put(bat);
 	return cap;
 }
 
@@ -305,8 +300,10 @@ static void auto_stop_evaluate_locked(bool allow_immediate_resume)
 	}
 
 	cap = get_battery_capacity();
-	if (cap < 0)
+	if (cap < 0) {
+		pr_info("zoya_charge_stop: unable to read battery capacity\n");
 		return;
+	}
 
 	if (cap >= auto_stop_threshold) {
 		if (!auto_stop_triggered) {
